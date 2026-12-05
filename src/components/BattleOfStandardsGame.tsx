@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Swords,
   Shield,
@@ -16,25 +16,32 @@ import {
   CheckCircle2,
   Lock,
   Unlock,
-  SkipForward,
   ArrowRight,
+  ArrowLeft,
   X,
   Grid,
+  AlertTriangle,
+  Gavel,
 } from 'lucide-react';
 import { BATTLE_QUESTIONS, VoteOptionKey } from '../data/battleQuestions';
 import {
   UnifiedBattleState,
+  WaveVotesSnapshot,
   PRESENTER_PIN,
-  WAVE_DURATION_MS,
-  computeRemainingWaveSeconds,
-  createLocalInitialState,
-  fetchLiveBattleState,
-  getOrCreateSessionVoterId,
+  TOTAL_WAVES,
+  createInitialBattleState,
+  getOrCreatePersistentVoterId,
   getSavedPresenterUnlocked,
-  resolveWaveLocally,
+  isRealtimeDbReady,
+  presenterAdvanceWave,
+  presenterResetBattle,
+  presenterResolveWave,
+  presenterStartBattle,
   savePresenterUnlocked,
-  sendBattleAction,
-  subscribeBroadcastBattle,
+  submitStudentVote,
+  subscribeBattleState,
+  subscribeConnectionStatus,
+  subscribeWaveVotes,
 } from '../services/battleVoteService';
 import { BidiText } from './BidiText';
 
@@ -78,7 +85,7 @@ const PaleKnightSvg: React.FC<{
 
       <svg
         viewBox="0 0 210 250"
-        className={`relative z-10 w-[clamp(118px,36vw,235px)] max-h-[94%] h-auto select-none overflow-visible ${animClass}`}
+        className={`relative z-10 w-[clamp(112px,34vw,225px)] max-h-[94%] h-auto select-none overflow-visible ${animClass}`}
         style={{
           filter: isLeading
             ? `drop-shadow(0 0 ${glowStrength}px rgba(56, 189, 248, ${0.5 + dominance * 0.45}))`
@@ -257,16 +264,16 @@ const PaleKnightSvg: React.FC<{
 };
 
 /**
- * Animated SVG: Book Zombie Monster
+ * Animated SVG: Book Monster
  */
-const BookZombieSvg: React.FC<{
+const BookMonsterSvg: React.FC<{
   tag: string;
   state: 'idle' | 'attack' | 'hurt' | 'defeated';
   dominance: number;
-  hitBurstKey: number | null;
+  hitBurstKey: string | null;
 }> = ({ tag, state, dominance, hitBurstKey }) => {
   const isDominating = dominance > 0 && state !== 'defeated';
-  const scaleUp = state === 'defeated' ? 0.9 : 1 + dominance * 0.22;
+  const scaleUp = state === 'defeated' ? 0.9 : 1 + dominance * 0.2;
 
   const animClass =
     state === 'attack'
@@ -296,7 +303,6 @@ const BookZombieSvg: React.FC<{
         />
       )}
 
-      {/* Flying Torn Paper Shards Burst on Hit */}
       {hitBurstKey !== null && (
         <svg
           key={hitBurstKey}
@@ -314,7 +320,7 @@ const BookZombieSvg: React.FC<{
 
       <svg
         viewBox="0 0 210 220"
-        className={`relative z-10 w-[clamp(118px,36vw,230px)] max-h-[92%] h-auto select-none overflow-visible ${animClass}`}
+        className={`relative z-10 w-[clamp(112px,34vw,220px)] max-h-[92%] h-auto select-none overflow-visible ${animClass}`}
         style={{
           filter: isDominating
             ? `drop-shadow(0 0 ${14 + Math.round(dominance * 20)}px rgba(239, 68, 68, ${
@@ -323,7 +329,7 @@ const BookZombieSvg: React.FC<{
             : 'drop-shadow(0 12px 20px rgba(147,51,234,0.38))',
         }}
         role="img"
-        aria-label="وحش زومبي كتب المعايير"
+        aria-label="وحش الكتاب"
       >
         <ellipse cx="105" cy="206" rx="58" ry="9" fill="#020308" fillOpacity="0.8" />
 
@@ -446,69 +452,41 @@ const BookZombieSvg: React.FC<{
 };
 
 /**
- * Compact Mobile-Safe Circular 10s Countdown Ring
+ * Center Phase Emblem (Replaces old 10s timer — strictly presenter-controlled)
  */
-const CountdownBadge: React.FC<{
+const PhaseStatusEmblem: React.FC<{
   phase: UnifiedBattleState['phase'];
-  secondsLeft: number;
-  progressRatio: number;
-}> = ({ phase, secondsLeft, progressRatio }) => {
-  const radius = 21;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference * (1 - Math.max(0, Math.min(1, progressRatio)));
-
-  const color =
-    phase === 'resolving'
-      ? '#10B981'
-      : secondsLeft <= 3
-      ? '#EF4444'
-      : secondsLeft <= 6
-      ? '#F59E0B'
-      : '#38BDF8';
-
+  liveVoteCount: number;
+}> = ({ phase, liveVoteCount }) => {
   return (
-    <div
-      className={`relative flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#0d1018]/95 border shadow-[0_0_16px_rgba(56,189,248,0.18)] shrink-0 ${
-        phase === 'voting' && secondsLeft <= 3
-          ? 'border-[#EF4444] animate-pulse'
-          : 'border-[#2b314a]'
-      }`}
-    >
-      <svg viewBox="0 0 52 52" className="w-full h-full -rotate-90">
-        <circle cx="26" cy="26" r={radius} fill="none" stroke="#1b1f30" strokeWidth="4" />
-        <circle
-          cx="26"
-          cy="26"
-          r={radius}
-          fill="none"
-          stroke={color}
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={strokeDashoffset}
-          style={{ transition: 'stroke-dashoffset 110ms linear, stroke 200ms ease' }}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-        {phase === 'lobby' ? (
-          <span className="font-mono text-[11px] font-black text-[#F59E0B]">10s</span>
-        ) : phase === 'finished' ? (
-          <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-[#F59E0B]" />
-        ) : (
-          <>
-            <span
-              dir="ltr"
-              className="font-mono text-base sm:text-lg font-black tabular-nums"
-              style={{ color }}
-            >
-              {secondsLeft}
-            </span>
-            <span className="text-[8px] font-bold text-[#94A3B8]">
-              {phase === 'resolving' ? 'التالي' : 'ثانية'}
-            </span>
-          </>
-        )}
-      </div>
+    <div className="relative flex flex-col items-center justify-center min-w-[54px] sm:min-w-[68px] h-11 sm:h-13 rounded-xl bg-[#0d1018]/95 border border-[#2b314a] px-2 shadow-[0_0_16px_rgba(56,189,248,0.14)] shrink-0">
+      {phase === 'lobby' && (
+        <>
+          <Swords className="w-4 h-4 text-[#F59E0B]" />
+          <span className="text-[9px] font-black text-[#F59E0B] leading-tight">انتظار</span>
+        </>
+      )}
+      {phase === 'voting' && (
+        <>
+          <div className="flex items-center gap-1 text-[#38BDF8] font-mono text-sm sm:text-base font-black tabular-nums leading-none">
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span>{liveVoteCount}</span>
+          </div>
+          <span className="text-[8.5px] font-bold text-[#94A3B8] leading-tight">تصويت حي</span>
+        </>
+      )}
+      {phase === 'result' && (
+        <>
+          <Gavel className="w-4 h-4 text-[#10B981]" />
+          <span className="text-[9px] font-black text-[#10B981] leading-tight">النتيجة</span>
+        </>
+      )}
+      {phase === 'finished' && (
+        <>
+          <Trophy className="w-4 h-4 text-[#F59E0B]" />
+          <span className="text-[9px] font-black text-[#F59E0B] leading-tight">النهاية</span>
+        </>
+      )}
     </div>
   );
 };
@@ -517,266 +495,187 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
   onExitBattle,
   onOpenOverview,
 }) => {
-  const [voterId] = useState<string>(() => getOrCreateSessionVoterId());
-  const [battle, setBattle] = useState<UnifiedBattleState>(() => createLocalInitialState(1));
-  const [isOnlineSync, setIsOnlineSync] = useState<boolean>(true);
-  const [clockOffsetMs, setClockOffsetMs] = useState<number>(0);
+  const [voterId] = useState<string>(() => getOrCreatePersistentVoterId());
+  const [battle, setBattle] = useState<UnifiedBattleState>(() => createInitialBattleState('boot'));
+  const [dbReady, setDbReady] = useState<boolean>(() => isRealtimeDbReady());
+  const [isConnected, setIsConnected] = useState<boolean>(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [isBooting, setIsBooting] = useState<boolean>(true);
 
-  // Presenter PIN lock state (5273)
+  // Live isolated wave votes from sessions/{sessionId}/votes/wave_{waveIndex}
+  const [liveVotes, setLiveVotes] = useState<WaveVotesSnapshot>({
+    voterMap: {},
+    counts: { A: 0, B: 0, C: 0 },
+    totalVotes: 0,
+    percentages: { A: 0, B: 0, C: 0 },
+  });
+
+  // Optimistic student choice for current (sessionId + waveIndex)
+  const [pendingVote, setPendingVote] = useState<{
+    key: string;
+    choice: VoteOptionKey;
+  } | null>(null);
+  const [isSubmittingVote, setIsSubmittingVote] = useState<boolean>(false);
+
+  // Presenter PIN lock state (5273) & busy guard
   const [isPresenterUnlocked, setIsPresenterUnlocked] = useState<boolean>(() =>
     getSavedPresenterUnlocked()
   );
   const [pinModalOpen, setPinModalOpen] = useState<boolean>(false);
   const [pinInput, setPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
+  const [resetConfirmOpen, setResetConfirmOpen] = useState<boolean>(false);
+  const [isActionBusy, setIsActionBusy] = useState<boolean>(false);
 
-  // Per-wave locked student choice
-  const [lockedChoice, setLockedChoice] = useState<VoteOptionKey | null>(null);
-  const lockedWaveKeyRef = useRef<string>('');
-
-  // Strict per-wave countdown state (10 -> 0 for voting, 4 -> 0 for resolving)
-  const [secondsLeft, setSecondsLeft] = useState<number>(10);
-  const [timerProgress, setTimerProgress] = useState<number>(1);
-
-  // Combat animations (supports Knight attack, Zombie attack, AND mutual Draw clash!)
+  // Combat visual animations (strictly deduplicated by unique `attackEventId`)
   const [shaking, setShaking] = useState<boolean>(false);
   const [knightAnim, setKnightAnim] = useState<'idle' | 'attack' | 'hurt'>('idle');
-  const [zombieAnim, setZombieAnim] = useState<'idle' | 'attack' | 'hurt'>('idle');
-  const [zombieHitBurstKey, setZombieHitBurstKey] = useState<number | null>(null);
-  const [showKnightSlash, setShowKnightSlash] = useState<number | null>(null);
-  const [showZombieWave, setShowZombieWave] = useState<number | null>(null);
+  const [bookAnim, setBookAnim] = useState<'idle' | 'attack' | 'hurt'>('idle');
+  const [bookHitBurstKey, setBookHitBurstKey] = useState<string | null>(null);
+  const [showKnightSlash, setShowKnightSlash] = useState<string | null>(null);
+  const [showBookWave, setShowBookWave] = useState<string | null>(null);
   const [knightDamagePopup, setKnightDamagePopup] = useState<{
     label: string;
-    key: number;
+    key: string;
   } | null>(null);
-  const [zombieDamagePopup, setZombieDamagePopup] = useState<{
+  const [bookDamagePopup, setBookDamagePopup] = useState<{
     label: string;
-    key: number;
+    key: string;
   } | null>(null);
 
-  const lastAnimatedResolutionRef = useRef<string>('');
-  const battleRef = useRef<UnifiedBattleState>(battle);
-  const lockedChoiceRef = useRef<VoteOptionKey | null>(lockedChoice);
-  const isOnlineRef = useRef<boolean>(isOnlineSync);
-  const clockOffsetRef = useRef<number>(clockOffsetMs);
-  const resolvingGuardRef = useRef<boolean>(false);
+  const lastAnimatedAttackIdRef = useRef<string>('');
 
-  battleRef.current = battle;
-  lockedChoiceRef.current = lockedChoice;
-  isOnlineRef.current = isOnlineSync;
-  clockOffsetRef.current = clockOffsetMs;
-
-  const applySyncedState = useCallback((next: UnifiedBattleState) => {
-    const offset = next.serverTime - Date.now();
-    setClockOffsetMs(offset);
-    setBattle(next);
-    setIsOnlineSync(true);
-
-    const nextWaveKey = `${next.roundId}_${next.waveIndex}`;
-    if (lockedWaveKeyRef.current !== nextWaveKey) {
-      lockedWaveKeyRef.current = nextWaveKey;
-      setLockedChoice(null);
+  // 1. Subscribe to Firebase `.info/connected` and Single Source of Truth `battleState`
+  useEffect(() => {
+    if (!isRealtimeDbReady()) {
+      setDbReady(false);
+      setIsBooting(false);
+      setSyncError('قاعدة البيانات اللحظية غير مهيأة في متغيرات البيئة.');
+      return;
     }
+
+    setDbReady(true);
+
+    const unsubConn = subscribeConnectionStatus((connected) => {
+      setIsConnected(connected);
+    });
+
+    const unsubState = subscribeBattleState(
+      (nextState) => {
+        setBattle(nextState);
+        setSyncError(null);
+        setIsBooting(false);
+      },
+      (err) => {
+        setSyncError(err.message || 'تعذر الاتصال بقاعدة البيانات اللحظية.');
+        setIsBooting(false);
+      }
+    );
+
+    return () => {
+      unsubConn();
+      unsubState();
+    };
   }, []);
 
-  // Trigger synchronized combat animations whenever a wave resolution occurs
+  // 2. Subscribe to isolated wave votes path: sessions/{sessionId}/votes/wave_{waveIndex}
   useEffect(() => {
-    if (battle.phase !== 'resolving' || !battle.lastResolution) return;
-    const resKey = `${battle.roundId}_${battle.lastResolution.waveIndex}_${battle.resolveStartedAt}`;
-    if (lastAnimatedResolutionRef.current === resKey) return;
-    lastAnimatedResolutionRef.current = resKey;
-
-    const res = battle.lastResolution;
-    const fxKey = Date.now();
-
-    setShaking(true);
-
-    if (res.struckTarget === 'both') {
-      // Mutual final Draw Clash (4 correct vs 4 wrong)!
-      setKnightAnim('attack');
-      setZombieAnim('attack');
-      setShowKnightSlash(fxKey);
-      setShowZombieWave(fxKey);
-      setZombieHitBurstKey(fxKey);
-      setKnightDamagePopup({
-        label: res.knightDamageTaken > 0 ? `-${res.knightDamageTaken}%` : '20%!',
-        key: fxKey,
+    if (!dbReady || !battle.sessionId || battle.sessionId === 'boot') {
+      setLiveVotes({
+        voterMap: {},
+        counts: { A: 0, B: 0, C: 0 },
+        totalVotes: 0,
+        percentages: { A: 0, B: 0, C: 0 },
       });
-      setZombieDamagePopup({
-        label: res.zombieDamageTaken > 0 ? `-${res.zombieDamageTaken}%` : '20%!',
-        key: fxKey,
-      });
-    } else if (res.struckTarget === 'zombie') {
-      setKnightAnim('attack');
-      setZombieAnim('hurt');
-      setShowKnightSlash(fxKey);
-      setZombieHitBurstKey(fxKey);
-      setZombieDamagePopup({
-        label:
-          res.zombieDamageTaken > 0
-            ? `-${res.zombieDamageTaken}%${res.isFinishingBlow ? ' KO!' : ''}`
-            : 'درع 15%!',
-        key: fxKey,
-      });
-    } else {
-      setZombieAnim('attack');
-      setKnightAnim('hurt');
-      setShowZombieWave(fxKey);
-      setKnightDamagePopup({
-        label:
-          res.knightDamageTaken > 0
-            ? `-${res.knightDamageTaken}%${res.isFinishingBlow ? ' KO!' : ''}`
-            : 'درع 15%!',
-        key: fxKey,
-      });
+      return;
     }
 
-    const t = window.setTimeout(() => {
-      setShaking(false);
-      setKnightAnim('idle');
-      setZombieAnim('idle');
-      setShowKnightSlash(null);
-      setShowZombieWave(null);
-      setZombieHitBurstKey(null);
-    }, 920);
-
-    return () => window.clearTimeout(t);
-  }, [battle.phase, battle.lastResolution, battle.roundId, battle.resolveStartedAt]);
-
-  // Realtime polling + BroadcastChannel
-  useEffect(() => {
-    let mounted = true;
-
-    const syncNow = async () => {
-      const serverState = await fetchLiveBattleState();
-      if (!mounted) return;
-      if (serverState) {
-        const cur = battleRef.current;
-        if (!isOnlineRef.current && cur.phase !== 'lobby' && serverState.phase === 'lobby') {
-          return;
-        }
-        applySyncedState(serverState);
-      } else {
-        setIsOnlineSync(false);
-      }
-    };
-
-    syncNow();
-    const pollMs = battle.phase === 'voting' || battle.phase === 'resolving' ? 950 : 1800;
-    const interval = window.setInterval(syncNow, pollMs);
-    const unsub = subscribeBroadcastBattle((broadcastState) => {
-      if (mounted) applySyncedState(broadcastState);
+    const unsubVotes = subscribeWaveVotes(battle.sessionId, battle.waveIndex, (snap) => {
+      setLiveVotes(snap);
     });
 
     return () => {
-      mounted = false;
-      window.clearInterval(interval);
-      unsub();
+      unsubVotes();
     };
-  }, [battle.phase, applySyncedState]);
+  }, [dbReady, battle.sessionId, battle.waveIndex]);
 
-  /**
-   * STRICT 10-SECOND PER-WAVE TIMER (with guaranteed clearInterval on every wave/phase change)
-   * Computes remaining seconds strictly from the current wave's `waveStartTimestamp`:
-   * Math.max(0, 10 - Math.floor((syncedNow - waveStartTimestamp) / 1000))
-   */
+  // 3. Clear optimistic pending vote & old popups whenever session or wave changes
+  const currentWaveKey = `${battle.sessionId}_${battle.waveIndex}`;
   useEffect(() => {
-    resolvingGuardRef.current = false;
+    setPendingVote(null);
+    setIsSubmittingVote(false);
+    if (battle.phase === 'lobby' || battle.phase === 'voting') {
+      setKnightDamagePopup(null);
+      setBookDamagePopup(null);
+    }
+  }, [currentWaveKey, battle.phase]);
 
-    if (battle.phase === 'lobby' || battle.phase === 'finished') {
-      setSecondsLeft(10);
-      setTimerProgress(1);
-      return;
+  // 4. Fire synchronized combat animation ONCE per unique `attackEventId` (never replays on re-render)
+  const latestAttackId =
+    battle.phase === 'result' && battle.lastResolution
+      ? battle.lastResolution.attackEventId
+      : '';
+
+  useEffect(() => {
+    if (!latestAttackId || !battle.lastResolution) return;
+    if (lastAnimatedAttackIdRef.current === latestAttackId) return;
+    lastAnimatedAttackIdRef.current = latestAttackId;
+
+    const res = battle.lastResolution;
+    setShaking(true);
+
+    if (res.struckTarget === 'both') {
+      setKnightAnim('attack');
+      setBookAnim('attack');
+      setShowKnightSlash(latestAttackId);
+      setShowBookWave(latestAttackId);
+      setBookHitBurstKey(latestAttackId);
+      setKnightDamagePopup({
+        label: res.knightDamageTaken > 0 ? `-${res.knightDamageTaken} HP` : '20 HP',
+        key: latestAttackId,
+      });
+      setBookDamagePopup({
+        label: res.bookDamageTaken > 0 ? `-${res.bookDamageTaken} HP` : '20 HP',
+        key: latestAttackId,
+      });
+    } else if (res.struckTarget === 'book') {
+      setKnightAnim('attack');
+      setBookAnim('hurt');
+      setShowKnightSlash(latestAttackId);
+      setBookHitBurstKey(latestAttackId);
+      setBookDamagePopup({
+        label:
+          res.bookDamageTaken > 0
+            ? `-${res.bookDamageTaken} HP${res.isFinishingBlow ? ' KO!' : ''}`
+            : 'درع 15 HP!',
+        key: latestAttackId,
+      });
+    } else {
+      setBookAnim('attack');
+      setKnightAnim('hurt');
+      setShowBookWave(latestAttackId);
+      setKnightDamagePopup({
+        label:
+          res.knightDamageTaken > 0
+            ? `-${res.knightDamageTaken} HP${res.isFinishingBlow ? ' KO!' : ''}`
+            : 'درع 15 HP!',
+        key: latestAttackId,
+      });
     }
 
-    const activeStartTs =
-      battle.phase === 'voting' ? battle.waveStartTimestamp : battle.resolveStartedAt;
-    const durationMs =
-      battle.phase === 'voting' ? battle.waveDurationMs : battle.resolveDurationMs;
-    const durationSec = Math.round(durationMs / 1000);
+    const fxCleanupTimer = window.setTimeout(() => {
+      setShaking(false);
+      setKnightAnim('idle');
+      setBookAnim('idle');
+      setShowKnightSlash(null);
+      setShowBookWave(null);
+      setBookHitBurstKey(null);
+    }, 920);
 
-    if (activeStartTs === null) {
-      setSecondsLeft(durationSec);
-      setTimerProgress(1);
-      return;
-    }
-
-    const updateTick = async () => {
-      const syncedNow = Date.now() + (isOnlineRef.current ? clockOffsetRef.current : 0);
-      const elapsedMs = Math.max(0, syncedNow - activeStartTs);
-      const remMs = Math.max(0, durationMs - elapsedMs);
-      const remSec = computeRemainingWaveSeconds(activeStartTs, syncedNow, durationSec);
-
-      setSecondsLeft(remSec);
-      setTimerProgress(remMs / durationMs);
-
-      if (remMs <= 0 && !resolvingGuardRef.current) {
-        resolvingGuardRef.current = true;
-        try {
-          if (isOnlineRef.current) {
-            const updated = await fetchLiveBattleState();
-            if (updated && updated.phase !== battle.phase) {
-              applySyncedState(updated);
-              return;
-            }
-          }
-
-          // Offline / Weak-Internet Automatic Continuation
-          setIsOnlineSync(false);
-          const localNow = Date.now();
-          if (battle.phase === 'voting') {
-            setBattle((prev) =>
-              prev.phase === 'voting'
-                ? resolveWaveLocally(prev, lockedChoiceRef.current, localNow)
-                : prev
-            );
-          } else if (battle.phase === 'resolving') {
-            setBattle((prev) => {
-              if (prev.phase !== 'resolving') return prev;
-              // Mandatory all 8 waves: finish ONLY after Wave 8!
-              if (prev.waveIndex >= BATTLE_QUESTIONS.length - 1) {
-                return { ...prev, phase: 'finished', updatedAt: localNow };
-              }
-              const nextWave = prev.waveIndex + 1;
-              lockedWaveKeyRef.current = `${prev.roundId}_${nextWave}`;
-              setLockedChoice(null);
-              return {
-                ...prev,
-                waveIndex: nextWave,
-                phase: 'voting',
-                waveStartTimestamp: localNow,
-                resolveStartedAt: null,
-                counts: { A: 0, B: 0, C: 0 },
-                totalVotes: 0,
-                percentages: { A: 0, B: 0, C: 0 },
-                updatedAt: localNow,
-              };
-            });
-          }
-        } finally {
-          resolvingGuardRef.current = false;
-        }
-      }
-    };
-
-    // Immediate initial sync on wave entry so 10s displays instantly without delay
-    updateTick();
-    const intervalId = window.setInterval(updateTick, 100);
-
-    // Strictly clean up previous wave timer on any wave/phase change!
     return () => {
-      window.clearInterval(intervalId);
+      window.clearTimeout(fxCleanupTimer);
     };
-  }, [
-    battle.roundId,
-    battle.waveIndex,
-    battle.phase,
-    battle.waveStartTimestamp,
-    battle.resolveStartedAt,
-    battle.waveDurationMs,
-    battle.resolveDurationMs,
-    applySyncedState,
-  ]);
+  }, [latestAttackId, battle.lastResolution]);
 
   // Presenter PIN verification (5273)
   const handleVerifyPin = (e: React.FormEvent) => {
@@ -788,155 +687,159 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
       setPinInput('');
       setPinError('');
     } else {
-      setPinError('رمز غير صحيح! أدخل رمز المُقدّم الصحيح.');
+      setPinError('رمز غير صحيح! أدخل رمز المُقدّم (5273).');
     }
   };
 
-  // Presenter Actions (PIN 5273)
+  // Presenter Actions (strictly authenticated + busy-guarded + atomic RTDB transactions)
   const handleStartBattle = async () => {
-    if (!isPresenterUnlocked) return;
-    lastAnimatedResolutionRef.current = '';
-    setKnightDamagePopup(null);
-    setZombieDamagePopup(null);
-    setLockedChoice(null);
+    if (!isPresenterUnlocked || isActionBusy) return;
+    setIsActionBusy(true);
+    try {
+      lastAnimatedAttackIdRef.current = '';
+      setKnightDamagePopup(null);
+      setBookDamagePopup(null);
+      await presenterStartBattle(PRESENTER_PIN);
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'تعذر بدء المعركة.');
+    } finally {
+      setIsActionBusy(false);
+    }
+  };
 
-    const serverState = await sendBattleAction({ action: 'start', pin: PRESENTER_PIN });
-    if (serverState) {
-      applySyncedState(serverState);
-    } else {
-      setIsOnlineSync(false);
-      const now = Date.now();
-      const nextRound = battle.roundId + 1;
-      lockedWaveKeyRef.current = `${nextRound}_0`;
-      setBattle({
-        ...createLocalInitialState(nextRound),
-        phase: 'voting',
-        waveIndex: 0,
-        waveStartTimestamp: now,
-        serverTime: now,
-        updatedAt: now,
+  const handleResolveWave = async () => {
+    if (!isPresenterUnlocked || isActionBusy || battle.phase !== 'voting') return;
+    setIsActionBusy(true);
+    try {
+      await presenterResolveWave({
+        pin: PRESENTER_PIN,
+        sessionId: battle.sessionId,
+        waveIndex: battle.waveIndex,
       });
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'تعذر حسم السؤال.');
+    } finally {
+      setIsActionBusy(false);
     }
   };
 
-  const handleResetBattle = async () => {
-    if (!isPresenterUnlocked) return;
-    lastAnimatedResolutionRef.current = '';
-    setKnightDamagePopup(null);
-    setZombieDamagePopup(null);
-    setLockedChoice(null);
-
-    const serverState = await sendBattleAction({ action: 'reset', pin: PRESENTER_PIN });
-    if (serverState) {
-      applySyncedState(serverState);
-    } else {
-      setIsOnlineSync(false);
-      const nextRound = battle.roundId + 1;
-      lockedWaveKeyRef.current = `${nextRound}_0`;
-      setBattle(createLocalInitialState(nextRound));
-    }
-  };
-
-  const handleSkipWave = async () => {
-    if (!isPresenterUnlocked) return;
-    const serverState = await sendBattleAction({ action: 'force-next', pin: PRESENTER_PIN });
-    if (serverState) {
-      applySyncedState(serverState);
-    } else {
-      const localNow = Date.now();
-      setBattle((prev) => {
-        if (prev.phase === 'voting') {
-          return resolveWaveLocally(prev, lockedChoiceRef.current, localNow);
-        }
-        if (prev.phase === 'resolving') {
-          if (prev.waveIndex >= BATTLE_QUESTIONS.length - 1) {
-            return { ...prev, phase: 'finished', updatedAt: localNow };
-          }
-          const nextWave = prev.waveIndex + 1;
-          lockedWaveKeyRef.current = `${prev.roundId}_${nextWave}`;
-          setLockedChoice(null);
-          return {
-            ...prev,
-            waveIndex: nextWave,
-            phase: 'voting',
-            waveStartTimestamp: localNow,
-            resolveStartedAt: null,
-            counts: { A: 0, B: 0, C: 0 },
-            totalVotes: 0,
-            percentages: { A: 0, B: 0, C: 0 },
-            updatedAt: localNow,
-          };
-        }
-        return prev;
+  const handleAdvanceWave = async () => {
+    if (!isPresenterUnlocked || isActionBusy || battle.phase !== 'result') return;
+    setIsActionBusy(true);
+    try {
+      await presenterAdvanceWave({
+        pin: PRESENTER_PIN,
+        sessionId: battle.sessionId,
+        waveIndex: battle.waveIndex,
       });
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'تعذر الانتقال للمرحلة التالية.');
+    } finally {
+      setIsActionBusy(false);
     }
   };
 
-  // Student Vote Action
+  const handleConfirmReset = async () => {
+    if (!isPresenterUnlocked || isActionBusy) return;
+    setIsActionBusy(true);
+    try {
+      lastAnimatedAttackIdRef.current = '';
+      setKnightDamagePopup(null);
+      setBookDamagePopup(null);
+      setPendingVote(null);
+      await presenterResetBattle(PRESENTER_PIN);
+      setResetConfirmOpen(false);
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'تعذر إعادة تعيين اللعبة.');
+    } finally {
+      setIsActionBusy(false);
+    }
+  };
+
+  // Student Vote Action (isolated path + strictly one vote per wave)
+  const savedVoteFromDb: VoteOptionKey | null = liveVotes.voterMap[voterId] ?? null;
+  const lockedChoice: VoteOptionKey | null =
+    savedVoteFromDb ?? (pendingVote?.key === currentWaveKey ? pendingVote.choice : null);
+
   const handleVoteOption = async (choice: VoteOptionKey) => {
-    if (battle.phase !== 'voting' || lockedChoice !== null) return;
-    lockedWaveKeyRef.current = `${battle.roundId}_${battle.waveIndex}`;
-    setLockedChoice(choice);
-
-    const serverState = await sendBattleAction({
-      action: 'vote',
-      voterId,
-      waveIndex: battle.waveIndex,
-      roundId: battle.roundId,
-      choice,
-    });
-    if (serverState) {
-      applySyncedState(serverState);
-    } else {
-      setIsOnlineSync(false);
+    if (
+      battle.phase !== 'voting' ||
+      lockedChoice !== null ||
+      isSubmittingVote ||
+      !battle.sessionId ||
+      battle.sessionId === 'boot'
+    ) {
+      return;
+    }
+    setIsSubmittingVote(true);
+    setPendingVote({ key: currentWaveKey, choice });
+    try {
+      const res = await submitStudentVote({
+        sessionId: battle.sessionId,
+        waveIndex: battle.waveIndex,
+        voterId,
+        choice,
+      });
+      if (res.savedChoice) {
+        setPendingVote({ key: currentWaveKey, choice: res.savedChoice });
+      }
+    } catch {
+      setPendingVote(null);
+    } finally {
+      setIsSubmittingVote(false);
     }
   };
 
   const currentQuestion = BATTLE_QUESTIONS[battle.waveIndex] || BATTLE_QUESTIONS[0];
-  const isFinalWave = battle.waveIndex >= BATTLE_QUESTIONS.length - 1;
+  const isFinalWave = battle.waveIndex >= TOTAL_WAVES - 1;
+  const displayQuestionNumber =
+    battle.phase === 'finished' ? TOTAL_WAVES : Math.min(battle.waveIndex + 1, TOTAL_WAVES);
+  const remainingQuestions =
+    battle.phase === 'finished' ? 0 : Math.max(0, TOTAL_WAVES - displayQuestionNumber);
 
   const knightDominance =
-    battle.knightHp > battle.zombieHp
-      ? Math.min(1, (battle.knightHp - battle.zombieHp) / 45)
-      : 0;
-  const zombieDominance =
-    battle.zombieHp > battle.knightHp
-      ? Math.min(1, (battle.zombieHp - battle.knightHp) / 45)
-      : 0;
+    battle.knightHp > battle.bookHp ? Math.min(1, (battle.knightHp - battle.bookHp) / 45) : 0;
+  const bookDominance =
+    battle.bookHp > battle.knightHp ? Math.min(1, (battle.bookHp - battle.knightHp) / 45) : 0;
 
-  const displayedPercentages: Record<VoteOptionKey, number> =
-    battle.phase === 'resolving' && battle.lastResolution
-      ? battle.lastResolution.percentages
-      : { A: 0, B: 0, C: 0 };
+  const activeResolution =
+    battle.phase === 'result' &&
+    battle.lastResolution &&
+    battle.lastResolution.waveIndex === battle.waveIndex
+      ? battle.lastResolution
+      : null;
 
-  const activeResolution = battle.phase === 'resolving' ? battle.lastResolution : null;
+  const displayedPercentages: Record<VoteOptionKey, number> = activeResolution
+    ? activeResolution.percentages
+    : { A: 0, B: 0, C: 0 };
 
   const combatBannerText = activeResolution
     ? activeResolution.finalOutcome === 'draw'
-      ? `⚖️ تصادم نهائي متكافئ! (4 صحيحة مقابل 4 خاطئة) — تساوي الصحة 20% مقابل 20%!`
+      ? `⚖️ تصادم نهائي متكافئ! (4 فوز للفارس مقابل 4 للكتاب) — تساوي الصحة 20 HP مقابل 20 HP!`
       : activeResolution.finalOutcome === 'knight-win'
-      ? `⚡ الضربة القاضية! الفارس يُنهي كامل صحة الكتاب (-${activeResolution.zombieDamageTaken}%)!`
-      : activeResolution.finalOutcome === 'zombie-win'
-      ? `💀 الضربة القاضية! وحش الكتاب يُنهي كامل صحة الفارس (-${activeResolution.knightDamageTaken}%)!`
-      : activeResolution.struckTarget === 'zombie'
-      ? `⚔️ هجوم الفارس! (${activeResolution.correctPercentage}% صواب) ← الكتاب -${activeResolution.zombieDamageTaken}%`
-      : `🔥 هجوم الكتاب! (${activeResolution.correctPercentage}% صواب) ← الفارس -${activeResolution.knightDamageTaken}%`
+      ? `⚡ الضربة القاضية! الفارس يُنهي كامل صحة الكتاب (-${activeResolution.bookDamageTaken} HP) بحصيلة ${battle.knightWins} من 8!`
+      : activeResolution.finalOutcome === 'book-win'
+      ? `💀 الضربة القاضية! وحش الكتاب يُنهي كامل صحة الفارس (-${activeResolution.knightDamageTaken} HP) بحصيلة ${battle.bookWins} من 8!`
+      : activeResolution.struckTarget === 'book'
+      ? `⚔️ هجوم الفارس! (${activeResolution.correctPercentage}% صواب من ${activeResolution.totalVotes} صوت) ← الكتاب -${activeResolution.bookDamageTaken} HP`
+      : `🔥 هجوم الكتاب! (${activeResolution.correctPercentage}% صواب من ${activeResolution.totalVotes} صوت) ← الفارس -${activeResolution.knightDamageTaken} HP`
     : battle.phase === 'voting'
     ? lockedChoice
-      ? 'تم تسجيل إجابتك، بانتظار انتهاء الوقت...'
+      ? `تم تسجيل إجابتك (${lockedChoice}) — عدد المصوتين الآن: ${liveVotes.totalVotes}`
       : isFinalWave
-      ? 'الموجة الثامنة الحاسمة! اختر إجابتك خلال 10 ثوانٍ!'
-      : 'اضغط على الإجابة الصحيحة قبل انتهاء الـ 10 ثوانٍ!'
-    : 'ساحة معركة المعايير — 8 أسئلة حاسمة (10 ثوانٍ لكل سؤال)';
+      ? 'السؤال الثامن الحاسم مفتوح الآن! اختر إجابتك قبل حسم المُقدّم.'
+      : `التصويت مفتوح الآن — اختر إجابتك (المصوتون حتى الآن: ${liveVotes.totalVotes})`
+    : battle.phase === 'finished'
+    ? 'انتهت جميع الأسئلة الثمانية — النتيجة النهائية ثابتة حتى إعادة التعيين من المُقدّم.'
+    : 'ساحة معركة المعايير — 8 أسئلة تفاعلية بتحكم مباشر من المُقدّم';
 
-  // Derive final outcome from correctAnswersCount (strictly matches 5+ win / 4 draw / <=3 loss)
   const resolvedFinalOutcome =
     battle.finalOutcome !== 'ongoing'
       ? battle.finalOutcome
-      : battle.correctAnswersCount > 4
+      : battle.knightWins > 4
       ? 'knight-win'
-      : battle.correctAnswersCount < 4
-      ? 'zombie-win'
+      : battle.knightWins < 4
+      ? 'book-win'
       : 'draw';
 
   const avgAccuracy =
@@ -974,10 +877,10 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
       </div>
 
       {/* =================================================================
-          TOP SECTION (62% OF 100dvh): DARK FANTASY BATTLE ARENA
+          TOP SECTION (58% OF 100dvh): ARENA + HUD + HP BARS + CHARACTERS
          ================================================================= */}
       <section
-        className={`relative z-10 h-[62%] min-h-0 w-full rounded-2xl bg-gradient-to-b from-[#111422]/90 via-[#0b0d15]/95 to-[#08090d] border border-[#252b44] px-2 sm:px-5 py-1.5 sm:py-2.5 shadow-[0_0_40px_rgba(0,0,0,0.85)] flex flex-col justify-between overflow-hidden ${
+        className={`relative z-10 h-[58%] min-h-0 w-full rounded-2xl bg-gradient-to-b from-[#111422]/90 via-[#0b0d15]/95 to-[#08090d] border border-[#252b44] px-2 sm:px-5 py-1.5 sm:py-2 shadow-[0_0_40px_rgba(0,0,0,0.85)] flex flex-col justify-between overflow-hidden ${
           shaking ? 'animate-arena-shake border-[#F59E0B]' : ''
         }`}
       >
@@ -989,9 +892,9 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                 ? `radial-gradient(circle at 76% 58%, rgba(56,189,248,${
                     0.16 + knightDominance * 0.2
                   }), transparent 55%)`
-                : zombieDominance > 0
+                : bookDominance > 0
                 ? `radial-gradient(circle at 24% 58%, rgba(239,68,68,${
-                    0.18 + zombieDominance * 0.22
+                    0.18 + bookDominance * 0.22
                   }), transparent 58%)`
                 : 'radial-gradient(circle at 50% 62%, rgba(147,51,234,0.1), transparent 60%)',
           }}
@@ -1006,7 +909,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
           }}
         />
 
-        {/* COMPACT DARK FANTASY HEADER ROW */}
+        {/* ROW 1: NAVIGATION + REALTIME SYNC + PRESENTER LOCK/RESET */}
         <div className="relative z-20 flex items-center justify-between gap-1 text-[10px] sm:text-xs shrink-0 min-w-0">
           <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
             {onExitBattle && (
@@ -1017,7 +920,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                 title="العودة إلى العرض الأكاديمي"
               >
                 <ArrowRight className="w-3 h-3 text-[#38BDF8] shrink-0" />
-                <span className="truncate">العرض النظري</span>
+                <span className="hidden xs:inline sm:inline truncate">العرض</span>
               </button>
             )}
             {onOpenOverview && (
@@ -1030,66 +933,33 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                 <Grid className="w-3.5 h-3.5" />
               </button>
             )}
-            <span className="font-mono font-black text-[#F59E0B] bg-[#15192b]/90 border border-[#F59E0B]/40 px-1.5 sm:px-2 py-0.5 rounded-md shrink-0">
-              {Math.min(battle.waveIndex + 1, BATTLE_QUESTIONS.length)}/{BATTLE_QUESTIONS.length}
-            </span>
-            {/* Live Correct / Wrong Score Counter */}
-            <span className="hidden xs:inline-flex sm:inline-flex items-center gap-1 font-mono font-bold bg-[#15192b]/90 border border-[#2d3554] px-1.5 py-0.5 rounded-md shrink-0">
-              <span className="text-[#10B981]">✓{battle.correctAnswersCount}</span>
-              <span className="text-[#475569]">|</span>
-              <span className="text-[#EF4444]">✗{battle.wrongAnswersCount}</span>
-            </span>
             <span
               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border font-bold shrink-0 ${
-                isOnlineSync
+                isConnected
                   ? 'bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]'
                   : 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]'
               }`}
+              title={isConnected ? 'متصل بـ Firebase Realtime Database لحظياً' : 'جاري المزامنة...'}
             >
-              {isOnlineSync ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-              <span className="hidden md:inline">{isOnlineSync ? 'مباشر' : 'محلي'}</span>
+              {isConnected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+              <span className="hidden md:inline">
+                {isConnected ? 'مزامنة لحظية' : 'جاري الاتصال'}
+              </span>
             </span>
           </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {battle.phase === 'voting' && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#15192b] border border-[#38BDF8]/40 font-mono font-bold text-[#38BDF8]">
-                <Users className="w-3 h-3" />
-                {battle.totalVotes}
-              </span>
-            )}
-
             {isPresenterUnlocked ? (
-              <div className="flex items-center gap-1">
-                {battle.phase === 'lobby' && (
-                  <button
-                    type="button"
-                    onClick={handleStartBattle}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#10B981] hover:bg-[#059669] text-[#08090d] font-black cursor-pointer"
-                  >
-                    <Play className="w-3 h-3 fill-current" />
-                    <span>ابدأ للجميع</span>
-                  </button>
-                )}
-                {(battle.phase === 'voting' || battle.phase === 'resolving') && (
-                  <button
-                    type="button"
-                    onClick={handleSkipWave}
-                    title="تخطي الموجة"
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#1e243d] hover:bg-[#2a3356] border border-[#38BDF8]/40 text-[#38BDF8] font-bold cursor-pointer"
-                  >
-                    <SkipForward className="w-3 h-3" />
-                    <span className="hidden sm:inline">تخطي الموجة</span>
-                  </button>
-                )}
+              <>
                 <button
                   type="button"
-                  onClick={handleResetBattle}
-                  title="إعادة ضبط اللعبة"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#1e243d] hover:bg-[#2a3356] border border-[#A855F7]/40 text-[#C084FC] font-bold cursor-pointer"
+                  disabled={isActionBusy}
+                  onClick={() => setResetConfirmOpen(true)}
+                  title="إعادة تعيين اللعبة من الصفر (Reset)"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#2a1220] hover:bg-[#3f182d] border border-[#EF4444]/50 text-[#FCA5A5] font-bold cursor-pointer disabled:opacity-50"
                 >
-                  <RotateCcw className="w-3 h-3" />
-                  <span className="hidden sm:inline">إعادة ضبط</span>
+                  <RotateCcw className="w-3 h-3 shrink-0" />
+                  <span>Reset</span>
                 </button>
                 <button
                   type="button"
@@ -1098,11 +968,12 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                     savePresenterUnlocked(false);
                   }}
                   title="قفل وضع المُقدّم"
-                  className="inline-flex items-center p-1 rounded-lg bg-[#15192b] border border-[#10B981]/50 text-[#10B981] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-[#15192b] border border-[#10B981]/50 text-[#10B981] font-bold cursor-pointer"
                 >
                   <Unlock className="w-3 h-3" />
+                  <span className="hidden sm:inline">المُقدّم</span>
                 </button>
-              </div>
+              </>
             ) : (
               <button
                 type="button"
@@ -1119,10 +990,32 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
           </div>
         </div>
 
-        {/* MOBILE-SAFE ZERO-CLIPPING % HP BARS + STRICT 10s TIMER */}
+        {/* ROW 2: ALWAYS-VISIBLE GLOBAL HUD (QUESTION PROGRESS + CUMULATIVE SCOREBOARD) */}
+        <div className="relative z-20 flex flex-wrap items-center justify-between gap-1.5 bg-[#121626]/90 border border-[#272f4d] rounded-xl px-2.5 py-1 mt-1 shrink-0 text-[10.5px] sm:text-xs font-bold">
+          <div className="flex items-center gap-1.5 text-[#F8FAFC]">
+            <span className="w-2 h-2 rounded-full bg-[#F59E0B] shrink-0" />
+            <span className="tabular-nums">
+              السؤال <strong className="text-[#F59E0B] font-mono">{displayQuestionNumber}</strong> من{' '}
+              <strong className="font-mono">{TOTAL_WAVES}</strong> • المتبقي:{' '}
+              <strong className="text-[#38BDF8] font-mono">{remainingQuestions}</strong>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 font-black tabular-nums">
+            <span className="text-[#38BDF8]">
+              فوز الفارس: <strong className="font-mono text-[#FFFFFF]">{battle.knightWins}</strong>
+            </span>
+            <span className="text-[#475569]">|</span>
+            <span className="text-[#C084FC]">
+              فوز الكتاب: <strong className="font-mono text-[#FFFFFF]">{battle.bookWins}</strong>
+            </span>
+          </div>
+        </div>
+
+        {/* ROW 3: MOBILE-SAFE HP BARS + CENTER PHASE EMBLEM */}
         <div className="relative z-20 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4 w-full mt-1 shrink-0">
-          {/* Knight HP % (Right in RTL) */}
-          <div className="min-w-0 w-full space-y-0.5 sm:space-y-1">
+          {/* Knight HP (Right in RTL) */}
+          <div className="min-w-0 w-full space-y-0.5">
             <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-black min-w-0">
               <span className="flex items-center gap-1 text-[#7DD3FC] truncate min-w-0">
                 <Shield className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
@@ -1130,7 +1023,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                 {knightDominance > 0 && <Zap className="w-3 h-3 text-[#38BDF8] shrink-0 animate-pulse" />}
               </span>
               <span dir="ltr" className="font-mono text-[#FFFFFF] shrink-0 tabular-nums">
-                {battle.knightHp}%
+                {battle.knightHp} HP
               </span>
             </div>
             <div className="w-full h-2.5 sm:h-3 bg-[#15192b] rounded-full overflow-hidden border border-[#2b3454] p-0.5 shadow-inner">
@@ -1147,51 +1040,46 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             </div>
           </div>
 
-          {/* CENTER STRICT 10-SECOND TIMER */}
-          <CountdownBadge
-            phase={battle.phase}
-            secondsLeft={secondsLeft}
-            progressRatio={timerProgress}
-          />
+          <PhaseStatusEmblem phase={battle.phase} liveVoteCount={liveVotes.totalVotes} />
 
-          {/* Book Zombie HP % (Left in RTL) */}
-          <div className="min-w-0 w-full space-y-0.5 sm:space-y-1">
+          {/* Book Monster HP (Left in RTL) */}
+          <div className="min-w-0 w-full space-y-0.5">
             <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-black min-w-0">
               <span className="flex items-center gap-1 text-[#D8B4FE] truncate min-w-0">
                 <span className="sm:hidden truncate">وحش الكتاب</span>
                 <span className="hidden sm:inline truncate">{currentQuestion.zombieName}</span>
-                {zombieDominance > 0 && <Flame className="w-3 h-3 text-[#EF4444] shrink-0 animate-pulse" />}
+                {bookDominance > 0 && <Flame className="w-3 h-3 text-[#EF4444] shrink-0 animate-pulse" />}
               </span>
               <span dir="ltr" className="font-mono text-[#FFFFFF] shrink-0 tabular-nums">
-                {battle.zombieHp}%
+                {battle.bookHp} HP
               </span>
             </div>
             <div className="w-full h-2.5 sm:h-3 bg-[#15192b] rounded-full overflow-hidden border border-[#3d2552] p-0.5 shadow-inner">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#EF4444] to-[#A855F7] shadow-[0_0_8px_#EF4444] transition-all duration-500"
-                style={{ width: `${battle.zombieHp}%` }}
+                style={{ width: `${battle.bookHp}%` }}
               />
             </div>
           </div>
         </div>
 
-        {/* CHARACTERS STAGE: SIDE BY SIDE, LARGE, ZERO CLIPPING */}
+        {/* ROW 4: CHARACTERS STAGE */}
         <div className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-between px-1 sm:px-8 lg:px-20 overflow-hidden">
           {/* Pale-Masked Knight (Right in RTL) */}
-          <div className="relative w-[47%] max-w-[260px] h-full flex items-center justify-center">
+          <div className="relative w-[47%] max-w-[250px] h-full flex items-center justify-center">
             {knightDamagePopup && (
               <div
                 key={knightDamagePopup.key}
                 dir="ltr"
-                className="absolute top-1 left-1/2 z-30 pointer-events-none font-mono text-2xl sm:text-4xl font-black text-[#EF4444] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
+                className="absolute top-1 left-1/2 z-30 pointer-events-none font-mono text-xl sm:text-3xl font-black text-[#EF4444] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
               >
                 {knightDamagePopup.label}
               </div>
             )}
 
-            {showZombieWave !== null && (
+            {showBookWave !== null && (
               <svg
-                key={showZombieWave}
+                key={showBookWave}
                 viewBox="0 0 140 140"
                 className="absolute inset-0 m-auto w-32 h-32 sm:w-48 sm:h-48 z-30 pointer-events-none animate-dark-wave"
               >
@@ -1208,15 +1096,15 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             />
           </div>
 
-          {/* Book Zombie Monster (Left in RTL) */}
-          <div className="relative w-[47%] max-w-[260px] h-full flex items-center justify-center">
-            {zombieDamagePopup && (
+          {/* Book Monster (Left in RTL) */}
+          <div className="relative w-[47%] max-w-[250px] h-full flex items-center justify-center">
+            {bookDamagePopup && (
               <div
-                key={zombieDamagePopup.key}
+                key={bookDamagePopup.key}
                 dir="ltr"
-                className="absolute top-1 left-1/2 z-30 pointer-events-none font-mono text-2xl sm:text-4xl font-black text-[#38BDF8] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
+                className="absolute top-1 left-1/2 z-30 pointer-events-none font-mono text-xl sm:text-3xl font-black text-[#38BDF8] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
               >
-                {zombieDamagePopup.label}
+                {bookDamagePopup.label}
               </div>
             )}
 
@@ -1243,46 +1131,54 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
               </>
             )}
 
-            <BookZombieSvg
+            <BookMonsterSvg
               tag={currentQuestion.zombieTag}
-              state={battle.zombieHp === 0 ? 'defeated' : zombieAnim}
-              dominance={zombieDominance}
-              hitBurstKey={zombieHitBurstKey}
+              state={battle.bookHp === 0 ? 'defeated' : bookAnim}
+              dominance={bookDominance}
+              hitBurstKey={bookHitBurstKey}
             />
           </div>
         </div>
 
-        {/* ARENA COMBAT NARRATION STRIP */}
-        <div className="relative z-20 mx-auto max-w-2xl w-full rounded-lg bg-[#131727]/90 border border-[#2a3150] px-2.5 py-1 text-center backdrop-blur-sm shrink-0 truncate">
+        {/* ROW 5: ARENA COMBAT NARRATION STRIP */}
+        <div className="relative z-20 mx-auto max-w-3xl w-full rounded-lg bg-[#131727]/90 border border-[#2a3150] px-2.5 py-1 text-center backdrop-blur-sm shrink-0 truncate">
           <span className="text-[11px] sm:text-xs font-bold text-[#E2E8F0]">
-            <BidiText text={combatBannerText} />
+            <BidiText text={syncError ? `⚠️ ${syncError}` : combatBannerText} />
           </span>
         </div>
       </section>
 
       {/* =================================================================
-          BOTTOM SECTION (38% OF 100dvh): COMPACT QUESTION + 3 THUMB BUTTONS
+          BOTTOM SECTION (42% OF 100dvh): QUESTION + VOTING + PRESENTER BAR
          ================================================================= */}
-      <section className="relative z-10 h-[38%] min-h-0 w-full rounded-2xl bg-[#0e111b]/95 border border-[#252b44] p-2 sm:p-3 shadow-[0_-4px_24px_rgba(0,0,0,0.6)] flex flex-col justify-between gap-1.5 overflow-hidden">
-        {battle.phase === 'lobby' ? (
+      <section className="relative z-10 h-[42%] min-h-0 w-full rounded-2xl bg-[#0e111b]/95 border border-[#252b44] p-2 sm:p-3 shadow-[0_-4px_24px_rgba(0,0,0,0.6)] flex flex-col justify-between gap-1.5 overflow-hidden">
+        {isBooting ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center">
+            <Wifi className="w-6 h-6 text-[#38BDF8] animate-pulse" />
+            <p className="text-xs sm:text-sm font-bold text-[#CBD5E1]">
+              جاري الاتصال بقاعدة البيانات اللحظية ومزامنة ساحة المعركة...
+            </p>
+          </div>
+        ) : battle.phase === 'lobby' ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 px-2">
             {isPresenterUnlocked ? (
               <>
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-black text-[#10B981] bg-[#10B981]/10 px-3 py-0.5 rounded-full border border-[#10B981]/40">
                   <Unlock className="w-3.5 h-3.5" />
-                  <span>وضع المُقدّم مفعّل — جاهز للإطلاق للجميع</span>
+                  <span>لوحة تحكم المُقدّم مفعّلة — جاهز لبدء المعركة</span>
                 </div>
-                <p className="text-xs text-[#CBD5E1] max-w-md">
-                  8 أسئلة متتالية (10 ثوانٍ لكل سؤال) وحسم نهائي مؤكد في السؤال الثامن (فوز 5+ · تعادل 4-4 · خسارة 3-).
+                <p className="text-xs text-[#CBD5E1] max-w-lg">
+                  8 أسئلة متزامنة لحظياً عبر Firebase Realtime Database بدون عداد وقت؛ أنت من يفتح السؤال ويحسم التصويت وينتقل للسؤال التالي.
                 </p>
-                <div className="flex flex-wrap items-center justify-center gap-2 w-full max-w-md">
+                <div className="flex flex-wrap items-center justify-center gap-2 w-full max-w-lg">
                   <button
                     type="button"
+                    disabled={isActionBusy || !isConnected}
                     onClick={handleStartBattle}
-                    className="flex-1 min-w-[180px] py-2.5 px-5 rounded-xl bg-gradient-to-l from-[#10B981] to-[#38BDF8] hover:brightness-110 active:scale-[0.98] text-[#08090d] text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(56,189,248,0.35)] cursor-pointer min-h-[44px]"
+                    className="flex-1 min-w-[210px] py-2.5 px-5 rounded-xl bg-gradient-to-l from-[#10B981] to-[#38BDF8] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 text-[#08090d] text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(56,189,248,0.35)] cursor-pointer min-h-[44px]"
                   >
                     <Play className="w-4 h-4 fill-current" />
-                    <span>ابدأ المعركة للجميع</span>
+                    <span>ابدأ المعركة (السؤال 1)</span>
                   </button>
                 </div>
               </>
@@ -1295,13 +1191,12 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                   بانتظار بدء المعركة من المُقدّم...
                 </h2>
                 <p className="text-[11px] sm:text-xs text-[#94A3B8] max-w-md">
-                  أبقِ هذه الشاشة مفتوحة؛ ستنطلق الأسئلة الثمانية بعداد 10 ثوانٍ تلقائياً فور البدء!
+                  أبقِ هذه الشاشة مفتوحة على هاتفك؛ سيظهر السؤال الأول فوراً بمجرد ضغط المُقدّم على بدء المعركة!
                 </p>
               </>
             )}
           </div>
         ) : battle.phase === 'finished' ? (
-          /* 3 FINAL OUTCOME SCREENS: WIN (5+) / DRAW (4-4) / LOSS (3-) */
           <div className="flex-1 flex flex-col justify-between gap-1.5 text-center animate-fadeIn">
             <div className="flex flex-wrap items-center justify-center gap-2">
               {resolvedFinalOutcome === 'knight-win' ? (
@@ -1315,23 +1210,23 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                 {resolvedFinalOutcome === 'knight-win'
                   ? 'انتصار الفارس! تم القضاء على وحش الكتاب!'
                   : resolvedFinalOutcome === 'draw'
-                  ? 'تعادل ملحمي! (4 إجابات صحيحة مقابل 4 خاطئة)'
-                  : 'هزيمة الفارس أمام وحش كتب الفوضى!'}
+                  ? 'تعادل ملحمي! (4 فوز للفارس مقابل 4 للكتاب)'
+                  : 'فوز وحش الكتاب! هزيمة الفارس أمام الفوضى!'}
               </h2>
             </div>
 
             <div className="grid grid-cols-3 gap-1.5">
               <div className="rounded-lg bg-[#141828] border border-[#252b44] p-1.5">
                 <div className="text-base sm:text-lg font-mono font-black text-[#10B981]">
-                  {battle.correctAnswersCount} / 8
+                  {battle.knightWins} / {TOTAL_WAVES}
                 </div>
-                <div className="text-[10px] text-[#94A3B8]">إجابات صحيحة</div>
+                <div className="text-[10px] text-[#94A3B8]">فوز الفارس</div>
               </div>
               <div className="rounded-lg bg-[#141828] border border-[#252b44] p-1.5">
                 <div className="text-base sm:text-lg font-mono font-black text-[#EF4444]">
-                  {battle.wrongAnswersCount} / 8
+                  {battle.bookWins} / {TOTAL_WAVES}
                 </div>
-                <div className="text-[10px] text-[#94A3B8]">إجابات خاطئة</div>
+                <div className="text-[10px] text-[#94A3B8]">فوز الكتاب</div>
               </div>
               <div className="rounded-lg bg-[#141828] border border-[#252b44] p-1.5">
                 <div className="text-base sm:text-lg font-mono font-black text-[#38BDF8]">
@@ -1344,25 +1239,26 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             {isPresenterUnlocked ? (
               <button
                 type="button"
-                onClick={handleStartBattle}
-                className="w-full py-2 px-4 rounded-xl bg-gradient-to-l from-[#10B981] to-[#38BDF8] hover:brightness-110 active:scale-[0.98] text-[#08090d] text-xs sm:text-sm font-black flex items-center justify-center gap-2 cursor-pointer min-h-[40px]"
+                disabled={isActionBusy}
+                onClick={() => setResetConfirmOpen(true)}
+                className="w-full py-2 px-4 rounded-xl bg-gradient-to-l from-[#EF4444] to-[#A855F7] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 text-[#FFFFFF] text-xs sm:text-sm font-black flex items-center justify-center gap-2 cursor-pointer min-h-[40px]"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>إعادة المعركة للجميع</span>
+                <span>إعادة تعيين اللعبة من الصفر (Reset)</span>
               </button>
             ) : (
               <p className="text-[11px] text-[#94A3B8]">
-                الصحة النهائية: الفارس {battle.knightHp}% مقابل الكتاب {battle.zombieHp}% — بانتظار المُقدّم لإعادة المعركة أو العودة للعرض النظري.
+                الصحة النهائية: الفارس {battle.knightHp} HP مقابل الكتاب {battle.bookHp} HP — النتيجة النهائية محفوظة حتى إعادة التعيين من المُقدّم.
               </p>
             )}
           </div>
         ) : (
-          /* ACTIVE WAVE: COMPACT QUESTION + 3 THUMB-FRIENDLY BUTTONS */
+          /* ACTIVE WAVE (`voting` OR `result`) */
           <>
             <div className="shrink-0">
               <h2
                 className="font-black text-[#F8FAFC] leading-snug line-clamp-2"
-                style={{ fontSize: 'clamp(11.5px, 3vw, 15px)' }}
+                style={{ fontSize: 'clamp(11.5px, 2.8vw, 15px)' }}
               >
                 <span className="text-[#38BDF8] font-mono ml-1">
                   {isFinalWave ? 'س8 (الحاسمة):' : `س${currentQuestion.id}:`}
@@ -1374,11 +1270,12 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             <div className="flex-1 min-h-0 grid grid-rows-3 gap-1 sm:gap-1.5">
               {(['A', 'B', 'C'] as VoteOptionKey[]).map((key) => {
                 const isSelected = lockedChoice === key;
-                const isResolving = battle.phase === 'resolving';
+                const isResult = battle.phase === 'result';
                 const isCorrect = key === currentQuestion.correctOption;
                 const pct = displayedPercentages[key];
+                const optionCount = activeResolution ? activeResolution.counts[key] : 0;
 
-                const accentColor = isResolving
+                const accentColor = isResult
                   ? isCorrect
                     ? '#10B981'
                     : '#475569'
@@ -1388,7 +1285,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                   ? '#10B981'
                   : '#C084FC';
 
-                const buttonStyle = isResolving
+                const buttonStyle = isResult
                   ? isCorrect
                     ? 'bg-[#121a24] border-[#10B981] shadow-[0_0_12px_rgba(16,185,129,0.28)]'
                     : isSelected
@@ -1402,13 +1299,13 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                   <button
                     key={key}
                     type="button"
-                    disabled={isResolving || lockedChoice !== null}
+                    disabled={isResult || lockedChoice !== null || isSubmittingVote}
                     onClick={() => handleVoteOption(key)}
-                    className={`w-full h-full min-h-[36px] text-right rounded-xl px-2.5 py-1 border transition-all relative overflow-hidden flex items-center justify-between gap-2 ${buttonStyle} ${
-                      !isResolving && lockedChoice === null ? 'cursor-pointer' : 'cursor-default'
+                    className={`w-full h-full min-h-[34px] text-right rounded-xl px-2.5 py-1 border transition-all relative overflow-hidden flex items-center justify-between gap-2 ${buttonStyle} ${
+                      !isResult && lockedChoice === null ? 'cursor-pointer' : 'cursor-default'
                     }`}
                   >
-                    {isResolving && (
+                    {isResult && (
                       <div
                         className="absolute inset-y-0 right-0 opacity-25 transition-all duration-500 pointer-events-none"
                         style={{ width: `${pct}%`, backgroundColor: accentColor }}
@@ -1420,11 +1317,11 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                         className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg font-mono text-xs sm:text-sm font-black flex items-center justify-center shrink-0 border"
                         style={{
                           backgroundColor:
-                            (isResolving && isCorrect) || (!isResolving && isSelected)
+                            (isResult && isCorrect) || (!isResult && isSelected)
                               ? accentColor
                               : '#0b0e18',
                           color:
-                            (isResolving && isCorrect) || (!isResolving && isSelected)
+                            (isResult && isCorrect) || (!isResult && isSelected)
                               ? '#08090d'
                               : accentColor,
                           borderColor: accentColor,
@@ -1434,27 +1331,27 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                       </span>
                       <span
                         className="font-bold text-[#F8FAFC] leading-tight line-clamp-1 sm:line-clamp-2"
-                        style={{ fontSize: 'clamp(11px, 2.8vw, 14px)' }}
+                        style={{ fontSize: 'clamp(11px, 2.6vw, 14px)' }}
                       >
                         <BidiText text={currentQuestion.options[key]} />
                       </span>
                     </div>
 
                     <div className="relative z-10 flex items-center gap-1.5 shrink-0">
-                      {!isResolving && isSelected && (
+                      {!isResult && isSelected && (
                         <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0" />
                       )}
-                      {isResolving && isCorrect && (
+                      {isResult && isCorrect && (
                         <span className="text-[9px] sm:text-[10px] font-black px-1.5 py-0.5 rounded bg-[#10B981] text-[#08090d]">
                           الصحيح
                         </span>
                       )}
-                      {isResolving && (
+                      {isResult && (
                         <span
                           dir="ltr"
-                          className="font-mono text-xs font-black text-[#FFFFFF] w-9 text-left tabular-nums"
+                          className="font-mono text-[11px] sm:text-xs font-black text-[#FFFFFF] tabular-nums whitespace-nowrap"
                         >
-                          {pct}%
+                          {pct}% ({optionCount})
                         </span>
                       )}
                     </div>
@@ -1463,29 +1360,81 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
               })}
             </div>
 
-            <div className="shrink-0 flex items-center justify-between gap-2 text-[10.5px] sm:text-xs min-h-[18px]">
-              {battle.phase === 'voting' ? (
-                lockedChoice ? (
-                  <span className="font-bold text-[#10B981] flex items-center gap-1 truncate">
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>تم تسجيل إجابتك، بانتظار انتهاء الوقت...</span>
-                  </span>
-                ) : (
-                  <span className="text-[#94A3B8] truncate">
-                    اختر إجابتك باللمس قبل انتهاء العداد
-                  </span>
-                )
-              ) : (
-                <span className="text-[#E2E8F0] font-semibold flex items-center gap-1 truncate">
-                  <Sparkles className="w-3 h-3 text-[#10B981] shrink-0" />
-                  <BidiText text={currentQuestion.explanation} />
-                </span>
-              )}
+            {/* FOOTER STRIP: PRESENTER PRIMARY ACTION OR STUDENT STATUS */}
+            <div className="shrink-0 flex items-center justify-between gap-2 pt-0.5 min-h-[34px]">
+              {isPresenterUnlocked ? (
+                <div className="flex items-center justify-between gap-2 w-full">
+                  <div className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-[#94A3B8] truncate min-w-0">
+                    {battle.phase === 'voting' ? (
+                      <>
+                        <Users className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                        <span>
+                          عدد المصوتين: <strong className="text-[#FFFFFF] font-mono">{liveVotes.totalVotes}</strong>
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+                        <span className="truncate text-[#E2E8F0]">
+                          <BidiText text={currentQuestion.explanation} />
+                        </span>
+                      </>
+                    )}
+                  </div>
 
-              {battle.phase === 'resolving' && (
-                <span className="font-mono text-[10px] font-bold text-[#38BDF8] shrink-0">
-                  {isFinalWave ? `النتيجة خلال ${secondsLeft}ث` : `التالي خلال ${secondsLeft}ث`}
-                </span>
+                  {battle.phase === 'voting' ? (
+                    <button
+                      type="button"
+                      disabled={isActionBusy || !isConnected}
+                      onClick={handleResolveWave}
+                      className="flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl bg-gradient-to-l from-[#F59E0B] to-[#EF4444] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 text-[#08090d] text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 shadow-[0_0_16px_rgba(245,158,11,0.3)] cursor-pointer min-h-[36px]"
+                    >
+                      <Gavel className="w-4 h-4 shrink-0" />
+                      <span>حسم التصويت وتنفيذ الهجمة ({liveVotes.totalVotes} صوت)</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isActionBusy || !isConnected}
+                      onClick={handleAdvanceWave}
+                      className="flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl bg-gradient-to-l from-[#10B981] to-[#38BDF8] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 text-[#08090d] text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 shadow-[0_0_16px_rgba(16,185,129,0.3)] cursor-pointer min-h-[36px]"
+                    >
+                      {isFinalWave ? (
+                        <>
+                          <Trophy className="w-4 h-4 shrink-0" />
+                          <span>عرض النتيجة النهائية</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>
+                            الانتقال للسؤال التالي (السؤال {battle.waveIndex + 2} من {TOTAL_WAVES})
+                          </span>
+                          <ArrowLeft className="w-4 h-4 shrink-0" />
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2 w-full text-[10.5px] sm:text-xs">
+                  {battle.phase === 'voting' ? (
+                    lockedChoice ? (
+                      <span className="font-bold text-[#10B981] flex items-center gap-1 truncate">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>تم تسجيل صوتك بنجاح، بانتظار حسم المُقدّم للسؤال...</span>
+                      </span>
+                    ) : (
+                      <span className="text-[#94A3B8] truncate">
+                        اختر إجابتك باللمس — يمكنك التصويت مرة واحدة لكل سؤال
+                      </span>
+                    )
+                  ) : (
+                    <span className="text-[#E2E8F0] font-semibold flex items-center gap-1 truncate">
+                      <Sparkles className="w-3 h-3 text-[#10B981] shrink-0" />
+                      <BidiText text={currentQuestion.explanation} />
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           </>
@@ -1519,7 +1468,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
 
             <div className="space-y-1.5">
               <label className="text-xs text-[#CBD5E1] block">
-                أدخل رمز المُقدّم لتفعيل أزرار بدء المعركة والتحكم:
+                أدخل رمز المُقدّم لتفعيل أزرار إدارة المعركة:
               </label>
               <input
                 type="password"
@@ -1545,6 +1494,60 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
               تفعيل وضع المُقدّم
             </button>
           </form>
+        </div>
+      )}
+
+      {/* RESET CONFIRMATION MODAL */}
+      {resetConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+          onClick={() => !isActionBusy && setResetConfirmOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl bg-[#101320] border border-[#EF4444]/50 p-5 shadow-2xl space-y-4 text-right"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-[#EF4444]" />
+                <h3 className="text-sm font-black text-[#FFFFFF]">
+                  تأكيد إعادة تعيين اللعبة من الصفر
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={isActionBusy}
+                onClick={() => setResetConfirmOpen(false)}
+                className="p-1 rounded-lg bg-[#181d30] text-[#94A3B8] hover:text-[#FFFFFF] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs leading-relaxed text-[#CBD5E1]">
+              سيؤدي هذا الإجراء إلى إنشاء جلسة جديدة (<code dir="ltr" className="text-[#38BDF8]">sessionId</code>)، مسح جميع أصوات الجلسة السابقة نهائياً، إعادة صحة الفارس والكتاب إلى{' '}
+              <strong className="text-[#FFFFFF]">100 HP</strong>، والعودة إلى شاشة البداية (السؤال 1).
+            </p>
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isActionBusy}
+                onClick={handleConfirmReset}
+                className="flex-1 py-2.5 px-3 rounded-xl bg-[#EF4444] hover:bg-[#DC2626] disabled:opacity-50 text-[#FFFFFF] text-xs sm:text-sm font-black cursor-pointer"
+              >
+                {isActionBusy ? 'جاري التصفير...' : 'تأكيد إعادة التعيين'}
+              </button>
+              <button
+                type="button"
+                disabled={isActionBusy}
+                onClick={() => setResetConfirmOpen(false)}
+                className="px-4 py-2.5 rounded-xl bg-[#1e243d] hover:bg-[#2a3356] text-[#E2E8F0] text-xs sm:text-sm font-bold cursor-pointer"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

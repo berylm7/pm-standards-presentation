@@ -19,27 +19,27 @@ export interface SubheadingCardItem {
 }
 
 export interface BattleDamageOutcome {
-  attacker: 'knight' | 'zombie';
+  attacker: 'knight' | 'book';
   damage: number;
   correctPercentage: number;
   wrongPercentage: number;
   isCritical: boolean;
 }
 
-export type BattleFinalOutcome = 'ongoing' | 'knight-win' | 'zombie-win' | 'draw';
+export type BattleFinalOutcome = 'ongoing' | 'knight-win' | 'book-win' | 'draw';
 
 export interface WaveResolutionResult {
   outcome: BattleDamageOutcome;
   finalOutcome: BattleFinalOutcome;
-  attacker: 'knight' | 'zombie' | 'both';
-  struckTarget: 'knight' | 'zombie' | 'both';
+  attacker: 'knight' | 'book' | 'both';
+  struckTarget: 'knight' | 'book' | 'both';
   nextKnightHp: number;
-  nextZombieHp: number;
-  nextCorrectAnswersCount: number;
-  nextWrongAnswersCount: number;
+  nextBookHp: number;
+  nextKnightWins: number;
+  nextBookWins: number;
   appliedDamage: number;
   knightDamageTaken: number;
-  zombieDamageTaken: number;
+  bookDamageTaken: number;
   isFinishingBlow: boolean;
 }
 
@@ -52,28 +52,36 @@ export interface SpeakerNotesData {
 
 /**
  * Pure deterministic Battle of Standards wave damage calculation for Waves 1..7.
- * Rule: Starting HP is 100% for both Knight and Book Zombie.
- * During Waves 1..7, damage scales smoothly between 10% and 16% based on majority vote %.
+ * Rule: Starting HP is 100 for both Knight and Book.
+ * During Waves 1..7, damage scales deterministically between 10 and 15 points
+ * based on voting share, with tie or wrong majority favoring the Book.
  */
-export function calculateBattleOutcome(correctPercentage: number): BattleDamageOutcome {
+export function calculateBattleOutcome(
+  correctPercentage: number,
+  forceKnightWin?: boolean
+): BattleDamageOutcome {
   const clamped = Math.max(0, Math.min(100, Math.round(correctPercentage)));
   const wrongPercentage = 100 - clamped;
+  const knightWon = typeof forceKnightWin === 'boolean' ? forceKnightWin : clamped > 50;
 
-  if (clamped > 50) {
-    const damage = Math.round(10 + ((clamped - 51) / 49) * 6);
+  if (knightWon) {
+    // Map winning share smoothly onto exact integer range [10..15]
+    const scaledShare = Math.max(50, clamped);
+    const damage = Math.round(10 + ((scaledShare - 50) / 50) * 5);
     return {
       attacker: 'knight',
-      damage: Math.max(10, Math.min(16, damage)),
+      damage: Math.max(10, Math.min(15, damage)),
       correctPercentage: clamped,
       wrongPercentage,
       isCritical: clamped >= 85,
     };
   }
 
-  const damage = Math.round(10 + ((wrongPercentage - 50) / 50) * 6);
+  const scaledWrong = Math.max(50, wrongPercentage);
+  const damage = Math.round(10 + ((scaledWrong - 50) / 50) * 5);
   return {
-    attacker: 'zombie',
-    damage: Math.max(10, Math.min(16, damage)),
+    attacker: 'book',
+    damage: Math.max(10, Math.min(15, damage)),
     correctPercentage: clamped,
     wrongPercentage,
     isCritical: wrongPercentage >= 85,
@@ -81,44 +89,45 @@ export function calculateBattleOutcome(correctPercentage: number): BattleDamageO
 }
 
 /**
- * Resolves a wave's HP & counter transition enforcing all 8 waves:
- * - Waves 1..7: 10%..16% damage, with a strict 15% minimum HP floor (no early KO).
- * - Wave 8 (Final): Decided strictly by total `correctAnswersCount` out of 8:
- *   * > 4 (5+ correct): Knight deals remaining Book HP in one devastating strike -> Book 0% (Win).
- *   * < 4 (<=3 correct): Book deals remaining Knight HP in one devastating strike -> Knight 0% (Loss).
- *   * === 4 (4 correct vs 4 wrong): Mutual final clash -> equal 20% vs 20% HP (Epic Draw).
+ * Resolves a wave's HP & cumulative win counters strictly enforcing all 8 waves:
+ * - Waves 1..7: 10..15 HP damage with strict 15 HP minimum floor (no early KO).
+ * - Wave 8 (Final): First adds Wave 8's win to knightWins or bookWins (sum === 8), then:
+ *   * knightWins > 4 (5+): Knight deals remaining bookHp -> bookHp = 0 (Knight Win).
+ *   * knightWins < 4 (<=3): Book deals remaining knightHp -> knightHp = 0 (Book Win).
+ *   * knightWins === 4 (4 vs 4): Mutual final clash -> equal 20 HP vs 20 HP (Draw).
  */
 export function resolveWaveBattleState(params: {
   knightHp: number;
-  zombieHp: number;
-  correctAnswersCount: number;
-  wrongAnswersCount: number;
+  bookHp: number;
+  knightWins: number;
+  bookWins: number;
   correctPercentage: number;
   isFinalWave: boolean;
+  knightWonWave?: boolean;
 }): WaveResolutionResult {
-  const outcome = calculateBattleOutcome(params.correctPercentage);
-  const waveWonByCorrect = outcome.attacker === 'knight';
+  const outcome = calculateBattleOutcome(params.correctPercentage, params.knightWonWave);
+  const waveWonByKnight = outcome.attacker === 'knight';
 
-  const nextCorrectAnswersCount = params.correctAnswersCount + (waveWonByCorrect ? 1 : 0);
-  const nextWrongAnswersCount = params.wrongAnswersCount + (waveWonByCorrect ? 0 : 1);
+  const nextKnightWins = params.knightWins + (waveWonByKnight ? 1 : 0);
+  const nextBookWins = params.bookWins + (waveWonByKnight ? 0 : 1);
 
   if (!params.isFinalWave) {
-    // Waves 1..7: 10%..16% damage, minimum HP floor = 15%
-    if (waveWonByCorrect) {
-      const nextZombieHp = Math.max(15, params.zombieHp - outcome.damage);
-      const zombieDamageTaken = Math.max(0, params.zombieHp - nextZombieHp);
+    // Waves 1..7: 10..15 HP damage, strict 15 HP floor
+    if (waveWonByKnight) {
+      const nextBookHp = Math.max(15, params.bookHp - outcome.damage);
+      const bookDamageTaken = Math.max(0, params.bookHp - nextBookHp);
       return {
         outcome,
         finalOutcome: 'ongoing',
         attacker: 'knight',
-        struckTarget: 'zombie',
+        struckTarget: 'book',
         nextKnightHp: params.knightHp,
-        nextZombieHp,
-        nextCorrectAnswersCount,
-        nextWrongAnswersCount,
-        appliedDamage: zombieDamageTaken > 0 ? zombieDamageTaken : outcome.damage,
+        nextBookHp,
+        nextKnightWins,
+        nextBookWins,
+        appliedDamage: bookDamageTaken > 0 ? bookDamageTaken : outcome.damage,
         knightDamageTaken: 0,
-        zombieDamageTaken,
+        bookDamageTaken,
         isFinishingBlow: false,
       };
     }
@@ -128,74 +137,72 @@ export function resolveWaveBattleState(params: {
     return {
       outcome,
       finalOutcome: 'ongoing',
-      attacker: 'zombie',
+      attacker: 'book',
       struckTarget: 'knight',
       nextKnightHp,
-      nextZombieHp: params.zombieHp,
-      nextCorrectAnswersCount,
-      nextWrongAnswersCount,
+      nextBookHp: params.bookHp,
+      nextKnightWins,
+      nextBookWins,
       appliedDamage: knightDamageTaken > 0 ? knightDamageTaken : outcome.damage,
       knightDamageTaken,
-      zombieDamageTaken: 0,
+      bookDamageTaken: 0,
       isFinishingBlow: false,
     };
   }
 
-  // Wave 8 (Final Wave): Decide strictly by total correctAnswersCount out of 8
-  if (nextCorrectAnswersCount > 4) {
-    // Case 1: Knight Victory (5+ correct) -> wipe ALL remaining Book HP at once!
-    const finishingDmg = params.zombieHp;
+  // Wave 8 (Final Wave): Decide strictly by total knightWins out of 8
+  if (nextKnightWins > 4) {
+    const finishingDmg = params.bookHp;
     return {
       outcome,
       finalOutcome: 'knight-win',
       attacker: 'knight',
-      struckTarget: 'zombie',
+      struckTarget: 'book',
       nextKnightHp: params.knightHp,
-      nextZombieHp: 0,
-      nextCorrectAnswersCount,
-      nextWrongAnswersCount,
+      nextBookHp: 0,
+      nextKnightWins,
+      nextBookWins,
       appliedDamage: finishingDmg,
       knightDamageTaken: 0,
-      zombieDamageTaken: finishingDmg,
+      bookDamageTaken: finishingDmg,
       isFinishingBlow: true,
     };
   }
 
-  if (nextCorrectAnswersCount < 4) {
-    // Case 2: Book Zombie Victory (3 or fewer correct) -> wipe ALL remaining Knight HP at once!
+  if (nextKnightWins < 4) {
     const finishingDmg = params.knightHp;
     return {
       outcome,
-      finalOutcome: 'zombie-win',
-      attacker: 'zombie',
+      finalOutcome: 'book-win',
+      attacker: 'book',
       struckTarget: 'knight',
       nextKnightHp: 0,
-      nextZombieHp: params.zombieHp,
-      nextCorrectAnswersCount,
-      nextWrongAnswersCount,
+      nextBookHp: params.bookHp,
+      nextKnightWins,
+      nextBookWins,
       appliedDamage: finishingDmg,
       knightDamageTaken: finishingDmg,
-      zombieDamageTaken: 0,
+      bookDamageTaken: 0,
       isFinishingBlow: true,
     };
   }
 
-  // Case 3: Epic Draw (4 correct vs 4 wrong) -> Mutual final clash leaving both at equal 20% vs 20%
+  // 4 vs 4 Draw: mutual clash leaving both at 20 HP vs 20 HP
   const equalHp = 20;
   const knightDamageTaken = Math.max(0, params.knightHp - equalHp);
-  const zombieDamageTaken = Math.max(0, params.zombieHp - equalHp);
+  const bookDamageTaken = Math.max(0, params.bookHp - equalHp);
   return {
     outcome,
     finalOutcome: 'draw',
     attacker: 'both',
     struckTarget: 'both',
     nextKnightHp: equalHp,
-    nextZombieHp: equalHp,
-    nextCorrectAnswersCount,
-    nextWrongAnswersCount,
-    appliedDamage: Math.max(knightDamageTaken, zombieDamageTaken, 12),
+    nextBookHp: equalHp,
+    nextKnightWins,
+    nextBookWins,
+    appliedDamage: Math.max(knightDamageTaken, bookDamageTaken, 12),
     knightDamageTaken,
-    zombieDamageTaken,
+    bookDamageTaken,
     isFinishingBlow: true,
   };
 }

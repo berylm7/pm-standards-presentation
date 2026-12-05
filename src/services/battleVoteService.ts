@@ -1,84 +1,195 @@
+import {
+  ref,
+  onValue,
+  set,
+  get,
+  remove,
+  runTransaction,
+  Unsubscribe,
+} from 'firebase/database';
 import { BATTLE_QUESTIONS, VoteOptionKey } from '../data/battleQuestions';
 import {
   BattleFinalOutcome,
   resolveWaveBattleState,
 } from '../utils/presentationHelpers';
+import { getBattleDatabase, isFirebaseConfigured } from './firebaseClient';
 
-export type BattlePhase = 'lobby' | 'voting' | 'resolving' | 'finished';
+export type BattlePhase = 'lobby' | 'voting' | 'result' | 'finished';
 
 export const PRESENTER_PIN = '5273';
-export const WAVE_DURATION_MS = 10_000;
-export const RESOLVE_DURATION_MS = 4_000;
+export const TOTAL_WAVES = BATTLE_QUESTIONS.length; // 8
 export const KNIGHT_MAX_HP = 100;
-export const ZOMBIE_MAX_HP = 100;
+export const BOOK_MAX_HP = 100;
+
+export const BATTLE_STATE_PATH = 'battleState';
 
 export interface WaveResolutionSnapshot {
+  attackEventId: string;
   waveIndex: number;
   finalOutcome: BattleFinalOutcome;
-  attacker: 'knight' | 'zombie' | 'both';
-  struckTarget: 'knight' | 'zombie' | 'both';
+  attacker: 'knight' | 'book' | 'both';
+  struckTarget: 'knight' | 'book' | 'both';
   damage: number;
   knightDamageTaken: number;
-  zombieDamageTaken: number;
+  bookDamageTaken: number;
   correctPercentage: number;
   isCritical: boolean;
   isFinishingBlow: boolean;
   counts: Record<VoteOptionKey, number>;
   percentages: Record<VoteOptionKey, number>;
   totalVotes: number;
+  resolvedAt: number;
 }
 
 export interface BattleHistoryItem {
   waveId: number;
-  attacker: 'knight' | 'zombie' | 'both';
+  attacker: 'knight' | 'book' | 'both';
   damage: number;
   correctPercentage: number;
   isFinishingBlow: boolean;
 }
 
 export interface UnifiedBattleState {
-  roundId: number;
+  sessionId: string;
   phase: BattlePhase;
   waveIndex: number;
-  waveStartTimestamp: number | null;
-  resolveStartedAt: number | null;
-  waveDurationMs: number;
-  resolveDurationMs: number;
   knightHp: number;
-  zombieHp: number;
-  correctAnswersCount: number;
-  wrongAnswersCount: number;
+  bookHp: number;
+  knightWins: number;
+  bookWins: number;
+  resolvedWaveIndices: Record<string, boolean>;
   finalOutcome: BattleFinalOutcome;
-  counts: Record<VoteOptionKey, number>;
-  totalVotes: number;
-  percentages: Record<VoteOptionKey, number>;
   lastResolution: WaveResolutionSnapshot | null;
   history: BattleHistoryItem[];
-  serverTime: number;
   updatedAt: number;
 }
 
-const CHANNEL_NAME = 'pm_unified_battle_v4';
-const FIREBASE_DB_URL = (import.meta as any).env?.VITE_FIREBASE_DATABASE_URL as string | undefined;
+export interface WaveVotesSnapshot {
+  voterMap: Record<string, VoteOptionKey>;
+  counts: Record<VoteOptionKey, number>;
+  totalVotes: number;
+  percentages: Record<VoteOptionKey, number>;
+}
 
-export function getOrCreateSessionVoterId(): string {
+/**
+ * Isolated per-session, per-wave, per-student path in Firebase Realtime Database:
+ * sessions/{sessionId}/votes/wave_{waveIndex}/{voterId}
+ */
+export function getWaveVotesCollectionPath(sessionId: string, waveIndex: number): string {
+  return `sessions/${sessionId}/votes/wave_${waveIndex}`;
+}
+
+export function getStudentVotePath(
+  sessionId: string,
+  waveIndex: number,
+  voterId: string
+): string {
+  const safeVoterId = voterId.replace(/[.#$/[\]]/g, '_');
+  return `${getWaveVotesCollectionPath(sessionId, waveIndex)}/${safeVoterId}`;
+}
+
+export function generateSessionId(): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 10)
+      : Math.random().toString(36).slice(2, 12);
+  return `sess_${Date.now()}_${rand}`;
+}
+
+export function createInitialBattleState(sessionId = generateSessionId()): UnifiedBattleState {
+  return {
+    sessionId,
+    phase: 'lobby',
+    waveIndex: 0,
+    knightHp: KNIGHT_MAX_HP,
+    bookHp: BOOK_MAX_HP,
+    knightWins: 0,
+    bookWins: 0,
+    resolvedWaveIndices: {},
+    finalOutcome: 'ongoing',
+    lastResolution: null,
+    history: [],
+    updatedAt: Date.now(),
+  };
+}
+
+/**
+ * Normalizes a Firebase RTDB snapshot (since RTDB omits empty objects/arrays).
+ */
+export function normalizeBattleState(raw: unknown): UnifiedBattleState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Partial<UnifiedBattleState>;
+  if (!obj.sessionId || typeof obj.sessionId !== 'string') return null;
+
+  const validPhases: BattlePhase[] = ['lobby', 'voting', 'result', 'finished'];
+  const phase: BattlePhase = validPhases.includes(obj.phase as BattlePhase)
+    ? (obj.phase as BattlePhase)
+    : 'lobby';
+
+  const waveIndex =
+    typeof obj.waveIndex === 'number' && obj.waveIndex >= 0 && obj.waveIndex < TOTAL_WAVES
+      ? obj.waveIndex
+      : 0;
+
+  return {
+    sessionId: obj.sessionId,
+    phase,
+    waveIndex,
+    knightHp: typeof obj.knightHp === 'number' ? obj.knightHp : KNIGHT_MAX_HP,
+    bookHp: typeof obj.bookHp === 'number' ? obj.bookHp : BOOK_MAX_HP,
+    knightWins: typeof obj.knightWins === 'number' ? obj.knightWins : 0,
+    bookWins: typeof obj.bookWins === 'number' ? obj.bookWins : 0,
+    resolvedWaveIndices:
+      obj.resolvedWaveIndices && typeof obj.resolvedWaveIndices === 'object'
+        ? obj.resolvedWaveIndices
+        : {},
+    finalOutcome:
+      obj.finalOutcome === 'knight-win' ||
+      obj.finalOutcome === 'book-win' ||
+      obj.finalOutcome === 'draw'
+        ? obj.finalOutcome
+        : 'ongoing',
+    lastResolution: obj.lastResolution ?? null,
+    history: Array.isArray(obj.history) ? obj.history : [],
+    updatedAt: typeof obj.updatedAt === 'number' ? obj.updatedAt : Date.now(),
+  };
+}
+
+/**
+ * Persists a unique voterId per device/browser so refreshing mid-question
+ * does NOT allow voting twice on the same wave.
+ */
+export function getOrCreatePersistentVoterId(): string {
   if (typeof window === 'undefined') {
-    return `v_${Math.random().toString(36).slice(2, 10)}`;
+    return `v_${Math.random().toString(36).slice(2, 12)}`;
   }
-  const key = 'pm_battle_session_voter_id';
+  const key = 'pm_battle_persistent_voter_id_v5';
+  const createId = () => {
+    const rand =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
+        : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    return `v_${rand}`;
+  };
+
   try {
-    let id = window.sessionStorage.getItem(key);
+    let id = window.localStorage.getItem(key);
     if (!id) {
-      const rand =
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
-          : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-      id = `v_${rand}`;
-      window.sessionStorage.setItem(key, id);
+      id = createId();
+      window.localStorage.setItem(key, id);
     }
     return id;
   } catch {
-    return `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    try {
+      let id = window.sessionStorage.getItem(key);
+      if (!id) {
+        id = createId();
+        window.sessionStorage.setItem(key, id);
+      }
+      return id;
+    } catch {
+      return createId();
+    }
   }
 }
 
@@ -91,7 +202,7 @@ export function getSavedPresenterUnlocked(): boolean {
   }
 }
 
-export function savePresenterUnlocked(unlocked: boolean) {
+export function savePresenterUnlocked(unlocked: boolean): void {
   if (typeof window === 'undefined') return;
   try {
     if (unlocked) {
@@ -129,196 +240,398 @@ export function computeTallyFromVoterMap(
 }
 
 /**
- * Pure strict 10-second remaining seconds calculator:
- * Math.max(0, 10 - Math.floor((now - waveStartTimestamp) / 1000))
+ * Determines if the Knight won the current wave:
+ * - Requires > 0 total votes
+ * - Either > 50% voted for the correct option OR correct option holds the strict plurality
+ *   (strictly more votes than every other option; ties always favor the Book).
  */
-export function computeRemainingWaveSeconds(
-  waveStartTimestamp: number,
-  now: number,
-  durationSec = 10
-): number {
-  const elapsedSec = Math.max(0, Math.floor((now - waveStartTimestamp) / 1000));
-  return Math.max(0, durationSec - elapsedSec);
+export function didKnightWinTally(
+  counts: Record<VoteOptionKey, number>,
+  correctOption: VoteOptionKey
+): boolean {
+  const totalVotes = counts.A + counts.B + counts.C;
+  if (totalVotes === 0) return false;
+
+  const correctCount = counts[correctOption];
+  const otherKeys = (['A', 'B', 'C'] as VoteOptionKey[]).filter((k) => k !== correctOption);
+  const maxOtherCount = Math.max(...otherKeys.map((k) => counts[k]));
+
+  return correctCount * 2 > totalVotes || correctCount > maxOtherCount;
 }
 
-export function createLocalInitialState(roundId = 1): UnifiedBattleState {
-  const now = Date.now();
-  return {
-    roundId,
-    phase: 'lobby',
-    waveIndex: 0,
-    waveStartTimestamp: null,
-    resolveStartedAt: null,
-    waveDurationMs: WAVE_DURATION_MS,
-    resolveDurationMs: RESOLVE_DURATION_MS,
-    knightHp: KNIGHT_MAX_HP,
-    zombieHp: ZOMBIE_MAX_HP,
-    correctAnswersCount: 0,
-    wrongAnswersCount: 0,
-    finalOutcome: 'ongoing',
-    counts: { A: 0, B: 0, C: 0 },
-    totalVotes: 0,
-    percentages: { A: 0, B: 0, C: 0 },
-    lastResolution: null,
-    history: [],
-    serverTime: now,
-    updatedAt: now,
-  };
-}
+/**
+ * Pure idempotent state-machine transition from `voting` -> `result`.
+ * Returns `null` (abort signal) if the wave was already resolved or state doesn't match.
+ */
+export function applyIdempotentWaveResolution(
+  current: UnifiedBattleState,
+  expectedSessionId: string,
+  expectedWaveIndex: number,
+  voterMap: Record<string, VoteOptionKey>,
+  now = Date.now()
+): UnifiedBattleState | null {
+  if (current.sessionId !== expectedSessionId) return null;
+  if (current.phase !== 'voting') return null;
+  if (current.waveIndex !== expectedWaveIndex) return null;
+  if (current.resolvedWaveIndices?.[String(expectedWaveIndex)] === true) return null;
 
-export function resolveWaveLocally(
-  prev: UnifiedBattleState,
-  localChoice: VoteOptionKey | null,
-  now: number
-): UnifiedBattleState {
-  const question = BATTLE_QUESTIONS[prev.waveIndex] || BATTLE_QUESTIONS[0];
-  const voterMap: Record<string, VoteOptionKey> = localChoice ? { local: localChoice } : {};
+  const question = BATTLE_QUESTIONS[expectedWaveIndex] || BATTLE_QUESTIONS[0];
   const { counts, totalVotes, percentages } = computeTallyFromVoterMap(voterMap);
-  const correctPct = localChoice === question.correctOption ? 100 : 0;
+  const correctPct = totalVotes > 0 ? percentages[question.correctOption] : 0;
+  const knightWonWave = didKnightWinTally(counts, question.correctOption);
+  const isFinalWave = expectedWaveIndex >= TOTAL_WAVES - 1;
 
-  const isFinalWave = prev.waveIndex >= BATTLE_QUESTIONS.length - 1;
   const resolved = resolveWaveBattleState({
-    knightHp: prev.knightHp,
-    zombieHp: prev.zombieHp,
-    correctAnswersCount: prev.correctAnswersCount,
-    wrongAnswersCount: prev.wrongAnswersCount,
+    knightHp: current.knightHp,
+    bookHp: current.bookHp,
+    knightWins: current.knightWins,
+    bookWins: current.bookWins,
     correctPercentage: correctPct,
     isFinalWave,
+    knightWonWave,
   });
 
+  const attackEventId = `atk_${expectedSessionId}_w${expectedWaveIndex}_${now}`;
+
   return {
-    ...prev,
-    phase: 'resolving',
-    resolveStartedAt: now,
+    ...current,
+    phase: 'result',
     knightHp: resolved.nextKnightHp,
-    zombieHp: resolved.nextZombieHp,
-    correctAnswersCount: resolved.nextCorrectAnswersCount,
-    wrongAnswersCount: resolved.nextWrongAnswersCount,
+    bookHp: resolved.nextBookHp,
+    knightWins: resolved.nextKnightWins,
+    bookWins: resolved.nextBookWins,
+    resolvedWaveIndices: {
+      ...(current.resolvedWaveIndices || {}),
+      [String(expectedWaveIndex)]: true,
+    },
     finalOutcome: resolved.finalOutcome,
-    counts,
-    totalVotes,
-    percentages,
     lastResolution: {
-      waveIndex: prev.waveIndex,
+      attackEventId,
+      waveIndex: expectedWaveIndex,
       finalOutcome: resolved.finalOutcome,
       attacker: resolved.attacker,
       struckTarget: resolved.struckTarget,
       damage: resolved.appliedDamage,
       knightDamageTaken: resolved.knightDamageTaken,
-      zombieDamageTaken: resolved.zombieDamageTaken,
+      bookDamageTaken: resolved.bookDamageTaken,
       correctPercentage: correctPct,
       isCritical: resolved.outcome.isCritical || resolved.isFinishingBlow,
       isFinishingBlow: resolved.isFinishingBlow,
       counts,
       percentages,
       totalVotes,
+      resolvedAt: now,
     },
     history: [
-      ...prev.history,
+      ...(current.history || []),
       {
-        waveId: prev.waveIndex + 1,
+        waveId: expectedWaveIndex + 1,
         attacker: resolved.attacker,
         damage: resolved.appliedDamage,
         correctPercentage: correctPct,
         isFinishingBlow: resolved.isFinishingBlow,
       },
     ],
-    serverTime: now,
     updatedAt: now,
   };
 }
 
-async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 2200) {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    window.clearTimeout(timer);
+/**
+ * Pure state-machine transition from `result` -> next `voting` wave or `finished`.
+ */
+export function applyAdvanceFromResult(
+  current: UnifiedBattleState,
+  expectedSessionId: string,
+  expectedWaveIndex: number,
+  now = Date.now()
+): UnifiedBattleState | null {
+  if (current.sessionId !== expectedSessionId) return null;
+  if (current.phase !== 'result') return null;
+  if (current.waveIndex !== expectedWaveIndex) return null;
+
+  if (expectedWaveIndex >= TOTAL_WAVES - 1) {
+    return {
+      ...current,
+      phase: 'finished',
+      updatedAt: now,
+    };
+  }
+
+  return {
+    ...current,
+    phase: 'voting',
+    waveIndex: expectedWaveIndex + 1,
+    updatedAt: now,
+  };
+}
+
+function assertPresenterPin(pin: string): void {
+  if (pin.trim() !== PRESENTER_PIN) {
+    throw new Error('Invalid presenter PIN');
   }
 }
 
-function broadcastLocalState(state: UnifiedBattleState) {
-  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
-  try {
-    const ch = new BroadcastChannel(CHANNEL_NAME);
-    ch.postMessage({ type: 'battle-sync', state });
-    ch.close();
-  } catch {
-    // Ignore BroadcastChannel issues
-  }
+export function isRealtimeDbReady(): boolean {
+  return isFirebaseConfigured() && getBattleDatabase() !== null;
 }
 
-export function subscribeBroadcastBattle(
-  onState: (state: UnifiedBattleState) => void
-): () => void {
-  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+/**
+ * Real-time listener for Firebase WebSocket connection health (`.info/connected`).
+ */
+export function subscribeConnectionStatus(
+  onStatus: (connected: boolean) => void
+): Unsubscribe {
+  const db = getBattleDatabase();
+  if (!db) {
+    onStatus(false);
     return () => {};
   }
-  let ch: BroadcastChannel | null = null;
-  try {
-    ch = new BroadcastChannel(CHANNEL_NAME);
-    const listener = (ev: MessageEvent) => {
-      if (ev.data?.type === 'battle-sync' && ev.data?.state) {
-        onState(ev.data.state as UnifiedBattleState);
+  const connectedRef = ref(db, '.info/connected');
+  return onValue(connectedRef, (snap) => {
+    onStatus(Boolean(snap.val()));
+  });
+}
+
+/**
+ * Real-time listener for Single Source of Truth (`battleState`).
+ * If the database is completely empty on first-ever boot, atomically seeds `lobby`.
+ */
+export function subscribeBattleState(
+  onState: (state: UnifiedBattleState) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const db = getBattleDatabase();
+  if (!db) {
+    onError?.(new Error('Firebase Realtime Database is not configured.'));
+    return () => {};
+  }
+
+  const stateRef = ref(db, BATTLE_STATE_PATH);
+  let seedingAttempted = false;
+
+  return onValue(
+    stateRef,
+    (snapshot) => {
+      const normalized = normalizeBattleState(snapshot.val());
+      if (normalized) {
+        onState(normalized);
+        return;
       }
-    };
-    ch.addEventListener('message', listener);
-    return () => {
-      ch?.removeEventListener('message', listener);
-      ch?.close();
-    };
-  } catch {
+
+      if (!seedingAttempted) {
+        seedingAttempted = true;
+        runTransaction(stateRef, (currentVal) => {
+          if (currentVal !== null) return; // Already seeded by another client
+          return createInitialBattleState();
+        }).catch((err) => {
+          onError?.(err instanceof Error ? err : new Error(String(err)));
+        });
+      }
+    },
+    (error) => {
+      onError?.(error);
+    }
+  );
+}
+
+/**
+ * Real-time listener for isolated wave votes at:
+ * `sessions/{sessionId}/votes/wave_{waveIndex}`
+ */
+export function subscribeWaveVotes(
+  sessionId: string,
+  waveIndex: number,
+  onVotes: (snapshot: WaveVotesSnapshot) => void
+): Unsubscribe {
+  const db = getBattleDatabase();
+  if (!db || !sessionId) {
+    onVotes({
+      voterMap: {},
+      counts: { A: 0, B: 0, C: 0 },
+      totalVotes: 0,
+      percentages: { A: 0, B: 0, C: 0 },
+    });
     return () => {};
   }
-}
 
-export async function fetchLiveBattleState(): Promise<UnifiedBattleState | null> {
-  try {
-    const res = await fetchWithTimeout('/api/battle', { cache: 'no-store' });
-    if (res.ok) {
-      const data = (await res.json()) as UnifiedBattleState;
-      broadcastLocalState(data);
-      return data;
+  const waveVotesRef = ref(db, getWaveVotesCollectionPath(sessionId, waveIndex));
+  return onValue(waveVotesRef, (snap) => {
+    const raw = snap.val();
+    const voterMap: Record<string, VoteOptionKey> = {};
+    if (raw && typeof raw === 'object') {
+      for (const [vid, val] of Object.entries(raw as Record<string, unknown>)) {
+        if (val === 'A' || val === 'B' || val === 'C') {
+          voterMap[vid] = val;
+        }
+      }
     }
-  } catch {
-    // Offline fallback handled cleanly by caller
-  }
-  return null;
-}
-
-export async function sendBattleAction(
-  payload:
-    | { action: 'start'; pin: string }
-    | { action: 'reset'; pin: string }
-    | { action: 'force-next'; pin: string }
-    | { action: 'vote'; voterId: string; waveIndex: number; roundId: number; choice: VoteOptionKey }
-): Promise<UnifiedBattleState | null> {
-  if (payload.action === 'vote' && FIREBASE_DB_URL) {
-    const base = FIREBASE_DB_URL.replace(/\/+$/, '');
-    const voterPath = `${base}/votes/wave_${payload.roundId}_${payload.waveIndex}/${encodeURIComponent(
-      payload.voterId
-    )}.json`;
-    fetchWithTimeout(voterPath, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload.choice),
-    }).catch(() => {});
-  }
-
-  try {
-    const res = await fetchWithTimeout('/api/battle', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+    const tally = computeTallyFromVoterMap(voterMap);
+    onVotes({
+      voterMap,
+      ...tally,
     });
-    if (res.ok) {
-      const data = (await res.json()) as UnifiedBattleState;
-      broadcastLocalState(data);
-      return data;
+  });
+}
+
+/**
+ * Student isolated vote write:
+ * Path: `sessions/{sessionId}/votes/wave_{waveIndex}/{voterId}`
+ * Uses `runTransaction` to guarantee strictly ONE vote per student per question
+ * with zero write contention across 40+ simultaneous students.
+ */
+export async function submitStudentVote(params: {
+  sessionId: string;
+  waveIndex: number;
+  voterId: string;
+  choice: VoteOptionKey;
+}): Promise<{ committed: boolean; savedChoice: VoteOptionKey | null }> {
+  const db = getBattleDatabase();
+  if (!db) throw new Error('Database not configured');
+
+  const voteRef = ref(
+    db,
+    getStudentVotePath(params.sessionId, params.waveIndex, params.voterId)
+  );
+
+  const tx = await runTransaction(voteRef, (existing) => {
+    if (existing !== null) {
+      return; // Abort: student already voted on this wave
     }
-  } catch {
-    // Offline fallback handled by caller
+    return params.choice;
+  });
+
+  const finalVal = tx.snapshot.val();
+  const savedChoice: VoteOptionKey | null =
+    finalVal === 'A' || finalVal === 'B' || finalVal === 'C' ? finalVal : null;
+  return { committed: tx.committed, savedChoice };
+}
+
+/**
+ * Presenter Action (PIN 5273): Start Battle (`lobby` -> `voting` Wave 1).
+ */
+export async function presenterStartBattle(pin: string): Promise<boolean> {
+  assertPresenterPin(pin);
+  const db = getBattleDatabase();
+  if (!db) throw new Error('Database not configured');
+
+  const stateRef = ref(db, BATTLE_STATE_PATH);
+  const tx = await runTransaction(stateRef, (raw) => {
+    const current = normalizeBattleState(raw) ?? createInitialBattleState();
+    if (current.phase !== 'lobby') {
+      return; // Strict State Machine: start only from lobby
+    }
+    return {
+      ...current,
+      phase: 'voting' as BattlePhase,
+      waveIndex: 0,
+      knightHp: KNIGHT_MAX_HP,
+      bookHp: BOOK_MAX_HP,
+      knightWins: 0,
+      bookWins: 0,
+      resolvedWaveIndices: {},
+      finalOutcome: 'ongoing' as BattleFinalOutcome,
+      lastResolution: null,
+      history: [],
+      updatedAt: Date.now(),
+    };
+  });
+  return tx.committed;
+}
+
+/**
+ * Presenter Action (PIN 5273): Resolve Current Wave (`voting` -> `result`).
+ * Strictly idempotent via `runTransaction` — calculates damage ONCE and writes
+ * a unique `attackEventId` so all clients animate simultaneously.
+ */
+export async function presenterResolveWave(params: {
+  pin: string;
+  sessionId: string;
+  waveIndex: number;
+}): Promise<boolean> {
+  assertPresenterPin(params.pin);
+  const db = getBattleDatabase();
+  if (!db) throw new Error('Database not configured');
+
+  // 1. Read authoritative snapshot of isolated student votes for this exact session & wave
+  const waveVotesSnap = await get(
+    ref(db, getWaveVotesCollectionPath(params.sessionId, params.waveIndex))
+  );
+  const rawVotes = waveVotesSnap.val();
+  const voterMap: Record<string, VoteOptionKey> = {};
+  if (rawVotes && typeof rawVotes === 'object') {
+    for (const [vid, val] of Object.entries(rawVotes as Record<string, unknown>)) {
+      if (val === 'A' || val === 'B' || val === 'C') {
+        voterMap[vid] = val;
+      }
+    }
   }
-  return null;
+
+  // 2. Atomically validate phase === 'voting' and wave not yet resolved, then write result
+  const stateRef = ref(db, BATTLE_STATE_PATH);
+  const tx = await runTransaction(stateRef, (raw) => {
+    // Firebase RTDB invokes the first speculative pass with `null` if not cached locally.
+    // Returning `null` (not `undefined`) forces RTDB to fetch authoritative server data and retry.
+    if (raw === null) return null;
+    const current = normalizeBattleState(raw);
+    if (!current) return;
+    const next = applyIdempotentWaveResolution(
+      current,
+      params.sessionId,
+      params.waveIndex,
+      voterMap,
+      Date.now()
+    );
+    if (!next) return; // Abort if already resolved or state changed
+    return next;
+  });
+
+  return tx.committed && tx.snapshot.val()?.phase === 'result';
+}
+
+/**
+ * Presenter Action (PIN 5273): Advance from `result` -> next `voting` wave or `finished`.
+ */
+export async function presenterAdvanceWave(params: {
+  pin: string;
+  sessionId: string;
+  waveIndex: number;
+}): Promise<boolean> {
+  assertPresenterPin(params.pin);
+  const db = getBattleDatabase();
+  if (!db) throw new Error('Database not configured');
+
+  const stateRef = ref(db, BATTLE_STATE_PATH);
+  const tx = await runTransaction(stateRef, (raw) => {
+    if (raw === null) return null;
+    const current = normalizeBattleState(raw);
+    if (!current) return;
+    const next = applyAdvanceFromResult(
+      current,
+      params.sessionId,
+      params.waveIndex,
+      Date.now()
+    );
+    if (!next) return;
+    return next;
+  });
+
+  return tx.committed && tx.snapshot.val() !== null;
+}
+
+/**
+ * Presenter Action (PIN 5273): Full Clean Reset.
+ * Generates a brand-new `sessionId`, removes ALL previous session vote trees,
+ * resets HP to 100/100, wins to 0/0, waveIndex to 0, and phase to `lobby`.
+ */
+export async function presenterResetBattle(pin: string): Promise<UnifiedBattleState> {
+  assertPresenterPin(pin);
+  const db = getBattleDatabase();
+  if (!db) throw new Error('Database not configured');
+
+  const freshState = createInitialBattleState(generateSessionId());
+
+  // Wipe previous sessions tree completely so zero residual votes remain
+  await remove(ref(db, 'sessions'));
+  await set(ref(db, BATTLE_STATE_PATH), freshState);
+  return freshState;
 }

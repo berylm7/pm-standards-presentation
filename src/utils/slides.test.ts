@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_SLIDES, TOTAL_SLIDES_COUNT } from '../data/allSlides';
-import { BATTLE_QUESTIONS } from '../data/battleQuestions';
+import { BATTLE_QUESTIONS, VoteOptionKey } from '../data/battleQuestions';
 import {
   deriveConciseBullets,
   formatAcademicBreadcrumb,
@@ -11,12 +11,14 @@ import {
 } from './presentationHelpers';
 import {
   PRESENTER_PIN,
-  computeRemainingWaveSeconds,
+  TOTAL_WAVES,
+  applyAdvanceFromResult,
+  applyIdempotentWaveResolution,
   computeTallyFromVoterMap,
-  createLocalInitialState,
-  resolveWaveLocally,
-  WAVE_DURATION_MS,
-  RESOLVE_DURATION_MS,
+  createInitialBattleState,
+  didKnightWinTally,
+  getStudentVotePath,
+  getWaveVotesCollectionPath,
 } from '../services/battleVoteService';
 
 test('Presentation has 15 concise academic slides (1..15) with Siemens PM@Siemens case study and exact cover title', () => {
@@ -130,6 +132,9 @@ test('Every slide produces 3 to 4 distinct concise subheading items with zero in
 
 test('Battle of Standards has all 8 unique questions with expected correct options', () => {
   assert.equal(BATTLE_QUESTIONS.length, 8);
+  assert.equal(TOTAL_WAVES, 8);
+  assert.equal(PRESENTER_PIN, '5273');
+
   const expectedCorrect = ['A', 'B', 'A', 'B', 'A', 'A', 'A', 'A'];
   const seenQuestions = new Set<string>();
   BATTLE_QUESTIONS.forEach((q, idx) => {
@@ -141,117 +146,166 @@ test('Battle of Standards has all 8 unique questions with expected correct optio
   });
 });
 
-test('Waves 1..7 deal 10%..16% damage with strict 15% HP floor (no early KO)', () => {
+test('Waves 1..7 deal deterministic 10..15 HP damage with strict 15 HP minimum floor', () => {
   const minWin = calculateBattleOutcome(51);
   const maxWin = calculateBattleOutcome(100);
   const minLoss = calculateBattleOutcome(50);
   const maxLoss = calculateBattleOutcome(0);
 
   assert.equal(minWin.damage, 10);
-  assert.equal(maxWin.damage, 16);
+  assert.equal(maxWin.damage, 15);
   assert.equal(minLoss.damage, 10);
-  assert.equal(maxLoss.damage, 16);
+  assert.equal(maxLoss.damage, 15);
 
-  // Even 7 consecutive 100% wins must floor Book HP at 15% (never 0% before Wave 8)
+  // Tie favors Book; strict plurality favors Knight
+  assert.equal(didKnightWinTally({ A: 20, B: 20, C: 0 }, 'A'), false);
+  assert.equal(didKnightWinTally({ A: 0, B: 0, C: 0 }, 'A'), false);
+  assert.equal(didKnightWinTally({ A: 16, B: 12, C: 12 }, 'A'), true);
+  assert.equal(didKnightWinTally({ A: 21, B: 19, C: 0 }, 'A'), true);
+
+  // Even 7 consecutive 100% wins must floor Book HP at 15 HP (never 0 before Wave 8)
   let knightHp = 100;
-  let zombieHp = 100;
-  let correct = 0;
-  let wrong = 0;
+  let bookHp = 100;
+  let knightWins = 0;
+  let bookWins = 0;
   for (let w = 0; w < 7; w++) {
     const step = resolveWaveBattleState({
       knightHp,
-      zombieHp,
-      correctAnswersCount: correct,
-      wrongAnswersCount: wrong,
+      bookHp,
+      knightWins,
+      bookWins,
       correctPercentage: 100,
       isFinalWave: false,
+      knightWonWave: true,
     });
     knightHp = step.nextKnightHp;
-    zombieHp = step.nextZombieHp;
-    correct = step.nextCorrectAnswersCount;
-    wrong = step.nextWrongAnswersCount;
-    assert.ok(zombieHp >= 15, `Book HP must not drop below 15% on Wave ${w + 1}`);
+    bookHp = step.nextBookHp;
+    knightWins = step.nextKnightWins;
+    bookWins = step.nextBookWins;
+    assert.ok(bookHp >= 15, `Book HP must not drop below 15 HP on Wave ${w + 1}`);
     assert.equal(step.finalOutcome, 'ongoing');
   }
-  assert.equal(zombieHp, 15);
-  assert.equal(correct, 7);
+  assert.equal(bookHp, 15);
+  assert.equal(knightWins, 7);
+  assert.equal(bookWins, 0);
 });
 
-test('Wave 8 strictly resolves Win (5+), Loss (<=3), and Epic Draw (4 vs 4)', () => {
-  // Case 1: Win (5+ correct) -> wipes ALL remaining Book HP (e.g. 60% -> 0%)
+test('Wave 8 strictly resolves Win (5+), Book Win (<=3), and Draw (4 vs 4 -> 20 HP vs 20 HP)', () => {
+  // Case 1: Knight Win (5+ wins) -> wipes ALL remaining Book HP -> 0 HP
   const win = resolveWaveBattleState({
     knightHp: 72,
-    zombieHp: 60,
-    correctAnswersCount: 4,
-    wrongAnswersCount: 3,
-    correctPercentage: 80, // Wave 8 correct -> total 5 correct!
+    bookHp: 40,
+    knightWins: 4,
+    bookWins: 3,
+    correctPercentage: 80,
     isFinalWave: true,
+    knightWonWave: true,
   });
   assert.equal(win.finalOutcome, 'knight-win');
-  assert.equal(win.nextCorrectAnswersCount, 5);
-  assert.equal(win.nextZombieHp, 0);
-  assert.equal(win.zombieDamageTaken, 60);
+  assert.equal(win.nextKnightWins, 5);
+  assert.equal(win.nextBookWins, 3);
+  assert.equal(win.nextBookHp, 0);
+  assert.equal(win.bookDamageTaken, 40);
   assert.equal(win.nextKnightHp, 72);
 
-  // Case 2: Loss (<=3 correct) -> wipes ALL remaining Knight HP (e.g. 50% -> 0%)
+  // Case 2: Book Win (<=3 wins) -> wipes ALL remaining Knight HP -> 0 HP
   const loss = resolveWaveBattleState({
-    knightHp: 50,
-    zombieHp: 68,
-    correctAnswersCount: 3,
-    wrongAnswersCount: 4,
-    correctPercentage: 25, // Wave 8 wrong -> total 3 correct, 5 wrong!
+    knightHp: 45,
+    bookHp: 68,
+    knightWins: 3,
+    bookWins: 4,
+    correctPercentage: 25,
     isFinalWave: true,
+    knightWonWave: false,
   });
-  assert.equal(loss.finalOutcome, 'zombie-win');
-  assert.equal(loss.nextCorrectAnswersCount, 3);
+  assert.equal(loss.finalOutcome, 'book-win');
+  assert.equal(loss.nextKnightWins, 3);
+  assert.equal(loss.nextBookWins, 5);
   assert.equal(loss.nextKnightHp, 0);
-  assert.equal(loss.knightDamageTaken, 50);
-  assert.equal(loss.nextZombieHp, 68);
+  assert.equal(loss.knightDamageTaken, 45);
+  assert.equal(loss.nextBookHp, 68);
 
-  // Case 3: Epic Draw (4 correct vs 4 wrong) -> mutual clash, equal 20% vs 20%
+  // Case 3: Draw (4 vs 4) -> mutual clash leaving 20 HP vs 20 HP
   const draw = resolveWaveBattleState({
     knightHp: 54,
-    zombieHp: 48,
-    correctAnswersCount: 3,
-    wrongAnswersCount: 4,
-    correctPercentage: 75, // Wave 8 correct -> total 4 correct, 4 wrong!
+    bookHp: 48,
+    knightWins: 3,
+    bookWins: 4,
+    correctPercentage: 75,
     isFinalWave: true,
+    knightWonWave: true,
   });
   assert.equal(draw.finalOutcome, 'draw');
-  assert.equal(draw.nextCorrectAnswersCount, 4);
-  assert.equal(draw.nextWrongAnswersCount, 4);
+  assert.equal(draw.nextKnightWins, 4);
+  assert.equal(draw.nextBookWins, 4);
   assert.equal(draw.attacker, 'both');
   assert.equal(draw.struckTarget, 'both');
   assert.equal(draw.nextKnightHp, 20);
-  assert.equal(draw.nextZombieHp, 20);
+  assert.equal(draw.nextBookHp, 20);
 });
 
-test('Strict 10s timer calculation, PIN 5273, and 35-voter independent map tally', () => {
-  assert.equal(PRESENTER_PIN, '5273');
-  assert.equal(WAVE_DURATION_MS, 10_000);
-  assert.equal(RESOLVE_DURATION_MS, 4_000);
+test('Strict 4-state State Machine, idempotent wave resolution, and isolated 40-voter paths', () => {
+  const sessionId = 'sess_test_001';
+  assert.equal(
+    getWaveVotesCollectionPath(sessionId, 3),
+    'sessions/sess_test_001/votes/wave_3'
+  );
+  assert.equal(
+    getStudentVotePath(sessionId, 3, 'v_student_40'),
+    'sessions/sess_test_001/votes/wave_3/v_student_40'
+  );
 
-  const t0 = 1_700_000_000_000;
-  assert.equal(computeRemainingWaveSeconds(t0, t0), 10);
-  assert.equal(computeRemainingWaveSeconds(t0, t0 + 999), 10);
-  assert.equal(computeRemainingWaveSeconds(t0, t0 + 1000), 9);
-  assert.equal(computeRemainingWaveSeconds(t0, t0 + 9500), 1);
-  assert.equal(computeRemainingWaveSeconds(t0, t0 + 10000), 0);
-  assert.equal(computeRemainingWaveSeconds(t0, t0 + 14000), 0);
-
-  const voterMap: Record<string, 'A' | 'B' | 'C'> = {};
-  for (let i = 1; i <= 25; i++) voterMap[`v_${i}`] = 'A';
-  for (let i = 26; i <= 32; i++) voterMap[`v_${i}`] = 'B';
-  for (let i = 33; i <= 35; i++) voterMap[`v_${i}`] = 'C';
+  // Simulate 40 simultaneous voters
+  const voterMap: Record<string, VoteOptionKey> = {};
+  for (let i = 1; i <= 28; i++) voterMap[`v_${i}`] = 'A';
+  for (let i = 29; i <= 35; i++) voterMap[`v_${i}`] = 'B';
+  for (let i = 36; i <= 40; i++) voterMap[`v_${i}`] = 'C';
 
   const tally = computeTallyFromVoterMap(voterMap);
-  assert.equal(tally.totalVotes, 35);
+  assert.equal(tally.totalVotes, 40);
   assert.equal(tally.percentages.A + tally.percentages.B + tally.percentages.C, 100);
 
-  const init = createLocalInitialState(1);
-  const resolved = resolveWaveLocally({ ...init, phase: 'voting', waveIndex: 0 }, 'A', t0);
-  assert.equal(resolved.phase, 'resolving');
-  assert.equal(resolved.zombieHp, 84); // 100 - 16 = 84%
-  assert.equal(resolved.correctAnswersCount, 1);
-  assert.equal(resolved.wrongAnswersCount, 0);
+  // Full 8-wave State Machine walkthrough (lobby -> voting -> result -> ... -> finished)
+  let state = createInitialBattleState(sessionId);
+  assert.equal(state.phase, 'lobby');
+
+  // Start -> Wave 1 voting
+  state = { ...state, phase: 'voting', waveIndex: 0 };
+
+  for (let w = 0; w < 8; w++) {
+    const q = BATTLE_QUESTIONS[w];
+    // Make Knight win 5 waves (0..4) and Book win 3 waves (5..7)
+    const waveVotes: Record<string, VoteOptionKey> = {};
+    const targetOption: VoteOptionKey =
+      w < 5 ? q.correctOption : q.correctOption === 'A' ? 'C' : 'A';
+    for (let i = 1; i <= 40; i++) {
+      waveVotes[`v_${i}`] = targetOption;
+    }
+
+    const resolved = applyIdempotentWaveResolution(state, sessionId, w, waveVotes, 1_700_000_000_000 + w);
+    assert.ok(resolved, `Wave ${w + 1} must resolve cleanly`);
+    assert.equal(resolved.phase, 'result');
+    assert.ok(resolved.lastResolution?.attackEventId.includes(`_w${w}_`));
+
+    // Idempotency check: attempting to resolve the same wave twice MUST abort (return null)
+    const duplicateAttempt = applyIdempotentWaveResolution(
+      resolved,
+      sessionId,
+      w,
+      waveVotes,
+      1_700_000_000_999
+    );
+    assert.equal(duplicateAttempt, null, `Duplicate resolution on Wave ${w + 1} must be rejected`);
+
+    const next = applyAdvanceFromResult(resolved, sessionId, w, 1_700_000_001_000 + w);
+    assert.ok(next, `Advance from Wave ${w + 1} result must succeed`);
+    state = next;
+  }
+
+  assert.equal(state.phase, 'finished');
+  assert.equal(state.knightWins, 5);
+  assert.equal(state.bookWins, 3);
+  assert.equal(state.knightWins + state.bookWins, 8);
+  assert.equal(state.bookHp, 0);
+  assert.equal(state.finalOutcome, 'knight-win');
 });
