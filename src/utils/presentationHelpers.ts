@@ -26,13 +26,21 @@ export interface BattleDamageOutcome {
   isCritical: boolean;
 }
 
+export type BattleFinalOutcome = 'ongoing' | 'knight-win' | 'zombie-win' | 'draw';
+
 export interface WaveResolutionResult {
   outcome: BattleDamageOutcome;
+  finalOutcome: BattleFinalOutcome;
+  attacker: 'knight' | 'zombie' | 'both';
+  struckTarget: 'knight' | 'zombie' | 'both';
   nextKnightHp: number;
   nextZombieHp: number;
+  nextCorrectAnswersCount: number;
+  nextWrongAnswersCount: number;
   appliedDamage: number;
+  knightDamageTaken: number;
+  zombieDamageTaken: number;
   isFinishingBlow: boolean;
-  finisherLoser: 'knight' | 'zombie' | null;
 }
 
 export interface SpeakerNotesData {
@@ -43,32 +51,29 @@ export interface SpeakerNotesData {
 }
 
 /**
- * Pure deterministic Battle of Standards damage calculation.
- * Rule: Starting HP is 100 for both Knight and Book Zombie.
- * If correct vote percentage > 50%, Knight attacks Book Zombie with damage
- * scaling smoothly from 25 HP (at 51%) up to 40 HP (at 100%).
- * Otherwise, Book Zombie attacks Knight with damage scaling from 25 HP (at 50% wrong)
- * up to 40 HP (at 100% wrong).
+ * Pure deterministic Battle of Standards wave damage calculation for Waves 1..7.
+ * Rule: Starting HP is 100% for both Knight and Book Zombie.
+ * During Waves 1..7, damage scales smoothly between 10% and 16% based on majority vote %.
  */
 export function calculateBattleOutcome(correctPercentage: number): BattleDamageOutcome {
   const clamped = Math.max(0, Math.min(100, Math.round(correctPercentage)));
   const wrongPercentage = 100 - clamped;
 
   if (clamped > 50) {
-    const damage = Math.round(25 + ((clamped - 51) / 49) * 15);
+    const damage = Math.round(10 + ((clamped - 51) / 49) * 6);
     return {
       attacker: 'knight',
-      damage: Math.max(25, Math.min(40, damage)),
+      damage: Math.max(10, Math.min(16, damage)),
       correctPercentage: clamped,
       wrongPercentage,
       isCritical: clamped >= 85,
     };
   }
 
-  const damage = Math.round(25 + ((wrongPercentage - 50) / 50) * 15);
+  const damage = Math.round(10 + ((wrongPercentage - 50) / 50) * 6);
   return {
     attacker: 'zombie',
-    damage: Math.max(25, Math.min(40, damage)),
+    damage: Math.max(10, Math.min(16, damage)),
     correctPercentage: clamped,
     wrongPercentage,
     isCritical: wrongPercentage >= 85,
@@ -76,62 +81,122 @@ export function calculateBattleOutcome(correctPercentage: number): BattleDamageO
 }
 
 /**
- * Resolves a single wave's HP transition.
- * On the 8th (final) wave, if neither side has reached 0 HP after applying damage,
- * a guaranteed Finishing Blow ("الضربة القاضية") drops the lower-HP combatant
- * (or the defender of the final wave on a tie) directly to 0 HP so every battle
- * ends with a decisive winner and loser.
+ * Resolves a wave's HP & counter transition enforcing all 8 waves:
+ * - Waves 1..7: 10%..16% damage, with a strict 15% minimum HP floor (no early KO).
+ * - Wave 8 (Final): Decided strictly by total `correctAnswersCount` out of 8:
+ *   * > 4 (5+ correct): Knight deals remaining Book HP in one devastating strike -> Book 0% (Win).
+ *   * < 4 (<=3 correct): Book deals remaining Knight HP in one devastating strike -> Knight 0% (Loss).
+ *   * === 4 (4 correct vs 4 wrong): Mutual final clash -> equal 20% vs 20% HP (Epic Draw).
  */
 export function resolveWaveBattleState(params: {
   knightHp: number;
   zombieHp: number;
+  correctAnswersCount: number;
+  wrongAnswersCount: number;
   correctPercentage: number;
   isFinalWave: boolean;
 }): WaveResolutionResult {
   const outcome = calculateBattleOutcome(params.correctPercentage);
-  let nextKnightHp =
-    outcome.attacker === 'zombie'
-      ? Math.max(0, params.knightHp - outcome.damage)
-      : params.knightHp;
-  let nextZombieHp =
-    outcome.attacker === 'knight'
-      ? Math.max(0, params.zombieHp - outcome.damage)
-      : params.zombieHp;
+  const waveWonByCorrect = outcome.attacker === 'knight';
 
-  let appliedDamage = outcome.damage;
-  let isFinishingBlow = false;
-  let finisherLoser: 'knight' | 'zombie' | null = null;
+  const nextCorrectAnswersCount = params.correctAnswersCount + (waveWonByCorrect ? 1 : 0);
+  const nextWrongAnswersCount = params.wrongAnswersCount + (waveWonByCorrect ? 0 : 1);
 
-  if (params.isFinalWave && nextKnightHp > 0 && nextZombieHp > 0) {
-    isFinishingBlow = true;
-    if (nextKnightHp < nextZombieHp) {
-      finisherLoser = 'knight';
-      appliedDamage = params.knightHp;
-      nextKnightHp = 0;
-    } else if (nextZombieHp < nextKnightHp) {
-      finisherLoser = 'zombie';
-      appliedDamage = params.zombieHp;
-      nextZombieHp = 0;
-    } else {
-      // Exact HP tie on Wave 8: loser of the final wave takes the finishing blow
-      finisherLoser = outcome.attacker === 'knight' ? 'zombie' : 'knight';
-      if (finisherLoser === 'zombie') {
-        appliedDamage = params.zombieHp;
-        nextZombieHp = 0;
-      } else {
-        appliedDamage = params.knightHp;
-        nextKnightHp = 0;
-      }
+  if (!params.isFinalWave) {
+    // Waves 1..7: 10%..16% damage, minimum HP floor = 15%
+    if (waveWonByCorrect) {
+      const nextZombieHp = Math.max(15, params.zombieHp - outcome.damage);
+      const zombieDamageTaken = Math.max(0, params.zombieHp - nextZombieHp);
+      return {
+        outcome,
+        finalOutcome: 'ongoing',
+        attacker: 'knight',
+        struckTarget: 'zombie',
+        nextKnightHp: params.knightHp,
+        nextZombieHp,
+        nextCorrectAnswersCount,
+        nextWrongAnswersCount,
+        appliedDamage: zombieDamageTaken > 0 ? zombieDamageTaken : outcome.damage,
+        knightDamageTaken: 0,
+        zombieDamageTaken,
+        isFinishingBlow: false,
+      };
     }
+
+    const nextKnightHp = Math.max(15, params.knightHp - outcome.damage);
+    const knightDamageTaken = Math.max(0, params.knightHp - nextKnightHp);
+    return {
+      outcome,
+      finalOutcome: 'ongoing',
+      attacker: 'zombie',
+      struckTarget: 'knight',
+      nextKnightHp,
+      nextZombieHp: params.zombieHp,
+      nextCorrectAnswersCount,
+      nextWrongAnswersCount,
+      appliedDamage: knightDamageTaken > 0 ? knightDamageTaken : outcome.damage,
+      knightDamageTaken,
+      zombieDamageTaken: 0,
+      isFinishingBlow: false,
+    };
   }
 
+  // Wave 8 (Final Wave): Decide strictly by total correctAnswersCount out of 8
+  if (nextCorrectAnswersCount > 4) {
+    // Case 1: Knight Victory (5+ correct) -> wipe ALL remaining Book HP at once!
+    const finishingDmg = params.zombieHp;
+    return {
+      outcome,
+      finalOutcome: 'knight-win',
+      attacker: 'knight',
+      struckTarget: 'zombie',
+      nextKnightHp: params.knightHp,
+      nextZombieHp: 0,
+      nextCorrectAnswersCount,
+      nextWrongAnswersCount,
+      appliedDamage: finishingDmg,
+      knightDamageTaken: 0,
+      zombieDamageTaken: finishingDmg,
+      isFinishingBlow: true,
+    };
+  }
+
+  if (nextCorrectAnswersCount < 4) {
+    // Case 2: Book Zombie Victory (3 or fewer correct) -> wipe ALL remaining Knight HP at once!
+    const finishingDmg = params.knightHp;
+    return {
+      outcome,
+      finalOutcome: 'zombie-win',
+      attacker: 'zombie',
+      struckTarget: 'knight',
+      nextKnightHp: 0,
+      nextZombieHp: params.zombieHp,
+      nextCorrectAnswersCount,
+      nextWrongAnswersCount,
+      appliedDamage: finishingDmg,
+      knightDamageTaken: finishingDmg,
+      zombieDamageTaken: 0,
+      isFinishingBlow: true,
+    };
+  }
+
+  // Case 3: Epic Draw (4 correct vs 4 wrong) -> Mutual final clash leaving both at equal 20% vs 20%
+  const equalHp = 20;
+  const knightDamageTaken = Math.max(0, params.knightHp - equalHp);
+  const zombieDamageTaken = Math.max(0, params.zombieHp - equalHp);
   return {
     outcome,
-    nextKnightHp,
-    nextZombieHp,
-    appliedDamage,
-    isFinishingBlow,
-    finisherLoser,
+    finalOutcome: 'draw',
+    attacker: 'both',
+    struckTarget: 'both',
+    nextKnightHp: equalHp,
+    nextZombieHp: equalHp,
+    nextCorrectAnswersCount,
+    nextWrongAnswersCount,
+    appliedDamage: Math.max(knightDamageTaken, zombieDamageTaken, 12),
+    knightDamageTaken,
+    zombieDamageTaken,
+    isFinishingBlow: true,
   };
 }
 

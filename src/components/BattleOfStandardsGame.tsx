@@ -5,6 +5,7 @@ import {
   RotateCcw,
   Trophy,
   Skull,
+  Scale,
   Play,
   Users,
   Sparkles,
@@ -25,8 +26,7 @@ import {
   UnifiedBattleState,
   PRESENTER_PIN,
   WAVE_DURATION_MS,
-  KNIGHT_MAX_HP,
-  ZOMBIE_MAX_HP,
+  computeRemainingWaveSeconds,
   createLocalInitialState,
   fetchLiveBattleState,
   getOrCreateSessionVoterId,
@@ -45,11 +45,6 @@ interface BattleOfStandardsGameProps {
 
 /**
  * High-Precision Transparent Layered SVG: Pale-Masked Horned Knight
- * - White horned mask with forked horn tips & pitch-black eyes
- * - Separate dark slate cloak layer (continuous sway)
- * - Separate silver nail-sword layer (idle bob + multi-slash combo)
- * - Glowing cyan/white soul aura & sword flames when leading in HP
- * - Knockback + red flash on hit
  */
 const PaleKnightSvg: React.FC<{
   state: 'idle' | 'attack' | 'hurt' | 'defeated';
@@ -263,9 +258,6 @@ const PaleKnightSvg: React.FC<{
 
 /**
  * Animated SVG: Book Zombie Monster
- * - Continuous Idle: vertical float, wing-like side pages flapping, blinking/glowing eyes, chomping mouth
- * - Violent Hit Reaction: strong knockback + bright white/red flash + 6 flying torn parchment shards
- * - Dominance: progressive scale-up + dark crimson/purple aura + enraged shake
  */
 const BookZombieSvg: React.FC<{
   tag: string;
@@ -292,7 +284,6 @@ const BookZombieSvg: React.FC<{
       className="relative flex items-center justify-center w-full h-full transition-transform duration-500 ease-out"
       style={{ transform: `scale(${scaleUp})` }}
     >
-      {/* Menacing Dark Red/Purple Aura when Leading */}
       {isDominating && (
         <div
           className="pointer-events-none absolute inset-0 rounded-full animate-soul-aura"
@@ -336,7 +327,6 @@ const BookZombieSvg: React.FC<{
       >
         <ellipse cx="105" cy="206" rx="58" ry="9" fill="#020308" fillOpacity="0.8" />
 
-        {/* Left Wing-like Flapping Torn Pages */}
         <g className="animate-page-flap-left">
           <path
             d="M 48 64 L 10 42 L 20 74 L 6 94 L 48 102 Z"
@@ -349,7 +339,6 @@ const BookZombieSvg: React.FC<{
           <line x1="16" y1="84" x2="42" y2="88" stroke="#B45309" strokeWidth="1.6" />
         </g>
 
-        {/* Right Wing-like Flapping Torn Pages */}
         <g className="animate-page-flap-right">
           <path
             d="M 162 64 L 198 42 L 188 74 L 202 96 L 162 102 Z"
@@ -362,7 +351,6 @@ const BookZombieSvg: React.FC<{
           <line x1="168" y1="88" x2="192" y2="82" stroke="#B45309" strokeWidth="1.6" />
         </g>
 
-        {/* Clawed Zombie Arms */}
         <path
           d="M 152 114 Q 186 102 198 116 Q 184 126 196 136 Q 178 136 152 134 Z"
           fill="#4ADE80"
@@ -381,7 +369,6 @@ const BookZombieSvg: React.FC<{
         <rect x="72" y="166" width="16" height="32" rx="6" fill="#3F6212" stroke="#84CC16" strokeWidth="2.2" />
         <rect x="122" y="166" width="16" height="32" rx="6" fill="#3F6212" stroke="#84CC16" strokeWidth="2.2" />
 
-        {/* Hardcover Book Body */}
         <rect
           x="48"
           y="36"
@@ -406,7 +393,6 @@ const BookZombieSvg: React.FC<{
         <line x1="155" y1="50" x2="155" y2="158" stroke="#B45309" strokeWidth="1.5" />
         <line x1="160" y1="50" x2="160" y2="158" stroke="#B45309" strokeWidth="1.5" />
 
-        {/* Bookmark Tongue */}
         <path
           d="M 102 134 L 116 184 L 105 174 L 94 186 Z"
           fill="#EF4444"
@@ -415,7 +401,6 @@ const BookZombieSvg: React.FC<{
           strokeLinejoin="round"
         />
 
-        {/* Cover Plate */}
         <rect x="80" y="48" width="62" height="22" rx="6" fill="#090A10" stroke="#F59E0B" strokeWidth="1.8" />
         <text
           x="111"
@@ -429,7 +414,6 @@ const BookZombieSvg: React.FC<{
           {tag}
         </text>
 
-        {/* Continuously Blinking & Glowing Eyes */}
         <g
           className="animate-zombie-eye"
           style={{
@@ -445,7 +429,6 @@ const BookZombieSvg: React.FC<{
         <line x1="78" y1="81" x2="104" y2="88" stroke="#A3E635" strokeWidth="3.5" strokeLinecap="round" />
         <line x1="144" y1="81" x2="118" y2="88" stroke="#A3E635" strokeWidth="3.5" strokeLinecap="round" />
 
-        {/* Continuously Chomping Fanged Mouth */}
         <g className="animate-zombie-mouth">
           <path
             d="M 80 122 Q 111 142 142 122 L 139 144 Q 111 156 83 144 Z"
@@ -551,22 +534,23 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
   const [lockedChoice, setLockedChoice] = useState<VoteOptionKey | null>(null);
   const lockedWaveKeyRef = useRef<string>('');
 
-  const [remainingMs, setRemainingMs] = useState<number>(WAVE_DURATION_MS);
+  // Strict per-wave countdown state (10 -> 0 for voting, 4 -> 0 for resolving)
+  const [secondsLeft, setSecondsLeft] = useState<number>(10);
+  const [timerProgress, setTimerProgress] = useState<number>(1);
 
-  // Combat animations
+  // Combat animations (supports Knight attack, Zombie attack, AND mutual Draw clash!)
   const [shaking, setShaking] = useState<boolean>(false);
   const [knightAnim, setKnightAnim] = useState<'idle' | 'attack' | 'hurt'>('idle');
   const [zombieAnim, setZombieAnim] = useState<'idle' | 'attack' | 'hurt'>('idle');
   const [zombieHitBurstKey, setZombieHitBurstKey] = useState<number | null>(null);
-  const [attackEffect, setAttackEffect] = useState<{
-    type: 'knight-slash' | 'zombie-wave';
+  const [showKnightSlash, setShowKnightSlash] = useState<number | null>(null);
+  const [showZombieWave, setShowZombieWave] = useState<number | null>(null);
+  const [knightDamagePopup, setKnightDamagePopup] = useState<{
+    label: string;
     key: number;
   } | null>(null);
-  const [floatingDamage, setFloatingDamage] = useState<{
-    target: 'knight' | 'zombie';
-    amount: number;
-    critical: boolean;
-    finishing: boolean;
+  const [zombieDamagePopup, setZombieDamagePopup] = useState<{
+    label: string;
     key: number;
   } | null>(null);
 
@@ -606,37 +590,60 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     const fxKey = Date.now();
 
     setShaking(true);
-    if (res.struckTarget === 'zombie') {
+
+    if (res.struckTarget === 'both') {
+      // Mutual final Draw Clash (4 correct vs 4 wrong)!
+      setKnightAnim('attack');
+      setZombieAnim('attack');
+      setShowKnightSlash(fxKey);
+      setShowZombieWave(fxKey);
+      setZombieHitBurstKey(fxKey);
+      setKnightDamagePopup({
+        label: res.knightDamageTaken > 0 ? `-${res.knightDamageTaken}%` : '20%!',
+        key: fxKey,
+      });
+      setZombieDamagePopup({
+        label: res.zombieDamageTaken > 0 ? `-${res.zombieDamageTaken}%` : '20%!',
+        key: fxKey,
+      });
+    } else if (res.struckTarget === 'zombie') {
       setKnightAnim('attack');
       setZombieAnim('hurt');
+      setShowKnightSlash(fxKey);
       setZombieHitBurstKey(fxKey);
-      setAttackEffect({ type: 'knight-slash', key: fxKey });
+      setZombieDamagePopup({
+        label:
+          res.zombieDamageTaken > 0
+            ? `-${res.zombieDamageTaken}%${res.isFinishingBlow ? ' KO!' : ''}`
+            : 'درع 15%!',
+        key: fxKey,
+      });
     } else {
       setZombieAnim('attack');
       setKnightAnim('hurt');
-      setAttackEffect({ type: 'zombie-wave', key: fxKey });
+      setShowZombieWave(fxKey);
+      setKnightDamagePopup({
+        label:
+          res.knightDamageTaken > 0
+            ? `-${res.knightDamageTaken}%${res.isFinishingBlow ? ' KO!' : ''}`
+            : 'درع 15%!',
+        key: fxKey,
+      });
     }
-
-    setFloatingDamage({
-      target: res.struckTarget,
-      amount: res.damage,
-      critical: res.isCritical,
-      finishing: res.isFinishingBlow,
-      key: fxKey,
-    });
 
     const t = window.setTimeout(() => {
       setShaking(false);
       setKnightAnim('idle');
       setZombieAnim('idle');
-      setAttackEffect(null);
+      setShowKnightSlash(null);
+      setShowZombieWave(null);
       setZombieHitBurstKey(null);
     }, 920);
 
     return () => window.clearTimeout(t);
   }, [battle.phase, battle.lastResolution, battle.roundId, battle.resolveStartedAt]);
 
-  // Realtime polling (lightweight for 35+ concurrent mobile clients) + BroadcastChannel
+  // Realtime polling + BroadcastChannel
   useEffect(() => {
     let mounted = true;
 
@@ -668,61 +675,66 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     };
   }, [battle.phase, applySyncedState]);
 
-  // Local timestamp-driven 10s countdown (computed from waveStartTimestamp, zero DB writes per second!)
+  /**
+   * STRICT 10-SECOND PER-WAVE TIMER (with guaranteed clearInterval on every wave/phase change)
+   * Computes remaining seconds strictly from the current wave's `waveStartTimestamp`:
+   * Math.max(0, 10 - Math.floor((syncedNow - waveStartTimestamp) / 1000))
+   */
   useEffect(() => {
-    const tick = window.setInterval(async () => {
-      const cur = battleRef.current;
+    resolvingGuardRef.current = false;
+
+    if (battle.phase === 'lobby' || battle.phase === 'finished') {
+      setSecondsLeft(10);
+      setTimerProgress(1);
+      return;
+    }
+
+    const activeStartTs =
+      battle.phase === 'voting' ? battle.waveStartTimestamp : battle.resolveStartedAt;
+    const durationMs =
+      battle.phase === 'voting' ? battle.waveDurationMs : battle.resolveDurationMs;
+    const durationSec = Math.round(durationMs / 1000);
+
+    if (activeStartTs === null) {
+      setSecondsLeft(durationSec);
+      setTimerProgress(1);
+      return;
+    }
+
+    const updateTick = async () => {
       const syncedNow = Date.now() + (isOnlineRef.current ? clockOffsetRef.current : 0);
+      const elapsedMs = Math.max(0, syncedNow - activeStartTs);
+      const remMs = Math.max(0, durationMs - elapsedMs);
+      const remSec = computeRemainingWaveSeconds(activeStartTs, syncedNow, durationSec);
 
-      if (cur.phase === 'voting' && cur.waveStartTimestamp !== null) {
-        const left = Math.max(0, cur.waveStartTimestamp + cur.waveDurationMs - syncedNow);
-        setRemainingMs(left);
+      setSecondsLeft(remSec);
+      setTimerProgress(remMs / durationMs);
 
-        if (left === 0 && !resolvingGuardRef.current) {
-          resolvingGuardRef.current = true;
-          try {
-            if (isOnlineRef.current) {
-              const updated = await fetchLiveBattleState();
-              if (updated && updated.phase !== 'voting') {
-                applySyncedState(updated);
-                return;
-              }
+      if (remMs <= 0 && !resolvingGuardRef.current) {
+        resolvingGuardRef.current = true;
+        try {
+          if (isOnlineRef.current) {
+            const updated = await fetchLiveBattleState();
+            if (updated && updated.phase !== battle.phase) {
+              applySyncedState(updated);
+              return;
             }
-            // Automatic offline/weak-internet fallback so timer NEVER freezes
-            setIsOnlineSync(false);
-            const localNow = Date.now();
+          }
+
+          // Offline / Weak-Internet Automatic Continuation
+          setIsOnlineSync(false);
+          const localNow = Date.now();
+          if (battle.phase === 'voting') {
             setBattle((prev) =>
               prev.phase === 'voting'
                 ? resolveWaveLocally(prev, lockedChoiceRef.current, localNow)
                 : prev
             );
-          } finally {
-            resolvingGuardRef.current = false;
-          }
-        }
-      } else if (cur.phase === 'resolving' && cur.resolveStartedAt !== null) {
-        const left = Math.max(0, cur.resolveStartedAt + cur.resolveDurationMs - syncedNow);
-        setRemainingMs(left);
-
-        if (left === 0 && !resolvingGuardRef.current) {
-          resolvingGuardRef.current = true;
-          try {
-            if (isOnlineRef.current) {
-              const updated = await fetchLiveBattleState();
-              if (updated && updated.phase !== 'resolving') {
-                applySyncedState(updated);
-                return;
-              }
-            }
-            setIsOnlineSync(false);
-            const localNow = Date.now();
+          } else if (battle.phase === 'resolving') {
             setBattle((prev) => {
               if (prev.phase !== 'resolving') return prev;
-              const isOver =
-                prev.waveIndex >= BATTLE_QUESTIONS.length - 1 ||
-                prev.knightHp <= 0 ||
-                prev.zombieHp <= 0;
-              if (isOver) {
+              // Mandatory all 8 waves: finish ONLY after Wave 8!
+              if (prev.waveIndex >= BATTLE_QUESTIONS.length - 1) {
                 return { ...prev, phase: 'finished', updatedAt: localNow };
               }
               const nextWave = prev.waveIndex + 1;
@@ -740,17 +752,31 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                 updatedAt: localNow,
               };
             });
-          } finally {
-            resolvingGuardRef.current = false;
           }
+        } finally {
+          resolvingGuardRef.current = false;
         }
-      } else {
-        setRemainingMs(WAVE_DURATION_MS);
       }
-    }, 100);
+    };
 
-    return () => window.clearInterval(tick);
-  }, [applySyncedState]);
+    // Immediate initial sync on wave entry so 10s displays instantly without delay
+    updateTick();
+    const intervalId = window.setInterval(updateTick, 100);
+
+    // Strictly clean up previous wave timer on any wave/phase change!
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [
+    battle.roundId,
+    battle.waveIndex,
+    battle.phase,
+    battle.waveStartTimestamp,
+    battle.resolveStartedAt,
+    battle.waveDurationMs,
+    battle.resolveDurationMs,
+    applySyncedState,
+  ]);
 
   // Presenter PIN verification (5273)
   const handleVerifyPin = (e: React.FormEvent) => {
@@ -766,11 +792,12 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     }
   };
 
-  // Presenter Actions (gated by PIN 5273)
+  // Presenter Actions (PIN 5273)
   const handleStartBattle = async () => {
     if (!isPresenterUnlocked) return;
     lastAnimatedResolutionRef.current = '';
-    setFloatingDamage(null);
+    setKnightDamagePopup(null);
+    setZombieDamagePopup(null);
     setLockedChoice(null);
 
     const serverState = await sendBattleAction({ action: 'start', pin: PRESENTER_PIN });
@@ -795,7 +822,8 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
   const handleResetBattle = async () => {
     if (!isPresenterUnlocked) return;
     lastAnimatedResolutionRef.current = '';
-    setFloatingDamage(null);
+    setKnightDamagePopup(null);
+    setZombieDamagePopup(null);
     setLockedChoice(null);
 
     const serverState = await sendBattleAction({ action: 'reset', pin: PRESENTER_PIN });
@@ -821,11 +849,9 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
           return resolveWaveLocally(prev, lockedChoiceRef.current, localNow);
         }
         if (prev.phase === 'resolving') {
-          const isOver =
-            prev.waveIndex >= BATTLE_QUESTIONS.length - 1 ||
-            prev.knightHp <= 0 ||
-            prev.zombieHp <= 0;
-          if (isOver) return { ...prev, phase: 'finished', updatedAt: localNow };
+          if (prev.waveIndex >= BATTLE_QUESTIONS.length - 1) {
+            return { ...prev, phase: 'finished', updatedAt: localNow };
+          }
           const nextWave = prev.waveIndex + 1;
           lockedWaveKeyRef.current = `${prev.roundId}_${nextWave}`;
           setLockedChoice(null);
@@ -846,7 +872,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     }
   };
 
-  // Student Vote Action (independent per-voter path write)
+  // Student Vote Action
   const handleVoteOption = async (choice: VoteOptionKey) => {
     if (battle.phase !== 'voting' || lockedChoice !== null) return;
     lockedWaveKeyRef.current = `${battle.roundId}_${battle.waveIndex}`;
@@ -868,21 +894,14 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
 
   const currentQuestion = BATTLE_QUESTIONS[battle.waveIndex] || BATTLE_QUESTIONS[0];
   const isFinalWave = battle.waveIndex >= BATTLE_QUESTIONS.length - 1;
-  const secondsLeft = Math.ceil(remainingMs / 1000);
-  const timerProgress =
-    battle.phase === 'voting'
-      ? remainingMs / battle.waveDurationMs
-      : battle.phase === 'resolving'
-      ? remainingMs / battle.resolveDurationMs
-      : 1;
 
   const knightDominance =
     battle.knightHp > battle.zombieHp
-      ? Math.min(1, (battle.knightHp - battle.zombieHp) / 55)
+      ? Math.min(1, (battle.knightHp - battle.zombieHp) / 45)
       : 0;
   const zombieDominance =
     battle.zombieHp > battle.knightHp
-      ? Math.min(1, (battle.zombieHp - battle.knightHp) / 55)
+      ? Math.min(1, (battle.zombieHp - battle.knightHp) / 45)
       : 0;
 
   const displayedPercentages: Record<VoteOptionKey, number> =
@@ -893,30 +912,39 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
   const activeResolution = battle.phase === 'resolving' ? battle.lastResolution : null;
 
   const combatBannerText = activeResolution
-    ? activeResolution.isFinishingBlow
-      ? activeResolution.struckTarget === 'zombie'
-        ? `⚡ ضربة قاضية! الفارس يُسقط كتاب الفوضى إلى 0 HP!`
-        : `⚡ ضربة قاضية! كتاب الفوضى يُسقط الفارس إلى 0 HP!`
+    ? activeResolution.finalOutcome === 'draw'
+      ? `⚖️ تصادم نهائي متكافئ! (4 صحيحة مقابل 4 خاطئة) — تساوي الصحة 20% مقابل 20%!`
+      : activeResolution.finalOutcome === 'knight-win'
+      ? `⚡ الضربة القاضية! الفارس يُنهي كامل صحة الكتاب (-${activeResolution.zombieDamageTaken}%)!`
+      : activeResolution.finalOutcome === 'zombie-win'
+      ? `💀 الضربة القاضية! وحش الكتاب يُنهي كامل صحة الفارس (-${activeResolution.knightDamageTaken}%)!`
       : activeResolution.struckTarget === 'zombie'
-      ? `⚔️ هجوم الفارس! (${activeResolution.correctPercentage}% صواب) ← ${activeResolution.damage}- HP`
-      : `🔥 هجوم الكتاب! (${activeResolution.correctPercentage}% صواب) ← ${activeResolution.damage}- HP`
+      ? `⚔️ هجوم الفارس! (${activeResolution.correctPercentage}% صواب) ← الكتاب -${activeResolution.zombieDamageTaken}%`
+      : `🔥 هجوم الكتاب! (${activeResolution.correctPercentage}% صواب) ← الفارس -${activeResolution.knightDamageTaken}%`
     : battle.phase === 'voting'
     ? lockedChoice
       ? 'تم تسجيل إجابتك، بانتظار انتهاء الوقت...'
+      : isFinalWave
+      ? 'الموجة الثامنة الحاسمة! اختر إجابتك خلال 10 ثوانٍ!'
       : 'اضغط على الإجابة الصحيحة قبل انتهاء الـ 10 ثوانٍ!'
-    : 'ساحة معركة المعايير — بانتظار إشارة البدء من المُقدّم';
+    : 'ساحة معركة المعايير — 8 أسئلة حاسمة (10 ثوانٍ لكل سؤال)';
 
-  const wavesWon = battle.history.filter((h) => h.attacker === 'knight').length;
+  // Derive final outcome from correctAnswersCount (strictly matches 5+ win / 4 draw / <=3 loss)
+  const resolvedFinalOutcome =
+    battle.finalOutcome !== 'ongoing'
+      ? battle.finalOutcome
+      : battle.correctAnswersCount > 4
+      ? 'knight-win'
+      : battle.correctAnswersCount < 4
+      ? 'zombie-win'
+      : 'draw';
+
   const avgAccuracy =
     battle.history.length > 0
       ? Math.round(
           battle.history.reduce((acc, h) => acc + h.correctPercentage, 0) / battle.history.length
         )
       : 0;
-  const totalDamageDealt = battle.history
-    .filter((h) => h.attacker === 'knight')
-    .reduce((acc, h) => acc + h.damage, 0);
-  const knightVictory = battle.knightHp > battle.zombieHp;
 
   return (
     <div
@@ -938,7 +966,6 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             'linear-gradient(90deg, rgba(147,51,234,0.16) 0%, rgba(15,23,42,0.08) 50%, rgba(56,189,248,0.16) 100%)',
         }}
       />
-      {/* Floating Fantasy Light Motes */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <span className="absolute top-[22%] right-[16%] w-1.5 h-1.5 rounded-full bg-[#38BDF8] shadow-[0_0_10px_#38BDF8] animate-mote-1" />
         <span className="absolute top-[36%] left-[18%] w-1.5 h-1.5 rounded-full bg-[#C084FC] shadow-[0_0_10px_#C084FC] animate-mote-2" />
@@ -954,7 +981,6 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
           shaking ? 'animate-arena-shake border-[#F59E0B]' : ''
         }`}
       >
-        {/* Dynamic Dominance Glow (Cyan for Knight Right / Crimson-Violet for Book Left) */}
         <div
           className="pointer-events-none absolute inset-0 transition-opacity duration-500"
           style={{
@@ -971,7 +997,6 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
           }}
         />
 
-        {/* Dark Fantasy Runic Floor Perspective Grid */}
         <div
           className="pointer-events-none absolute inset-x-0 bottom-0 h-16 opacity-30"
           style={{
@@ -983,7 +1008,6 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
 
         {/* COMPACT DARK FANTASY HEADER ROW */}
         <div className="relative z-20 flex items-center justify-between gap-1 text-[10px] sm:text-xs shrink-0 min-w-0">
-          {/* Right Side: Return to Academic Presentation + Wave Pill */}
           <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
             {onExitBattle && (
               <button
@@ -1009,6 +1033,12 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             <span className="font-mono font-black text-[#F59E0B] bg-[#15192b]/90 border border-[#F59E0B]/40 px-1.5 sm:px-2 py-0.5 rounded-md shrink-0">
               {Math.min(battle.waveIndex + 1, BATTLE_QUESTIONS.length)}/{BATTLE_QUESTIONS.length}
             </span>
+            {/* Live Correct / Wrong Score Counter */}
+            <span className="hidden xs:inline-flex sm:inline-flex items-center gap-1 font-mono font-bold bg-[#15192b]/90 border border-[#2d3554] px-1.5 py-0.5 rounded-md shrink-0">
+              <span className="text-[#10B981]">✓{battle.correctAnswersCount}</span>
+              <span className="text-[#475569]">|</span>
+              <span className="text-[#EF4444]">✗{battle.wrongAnswersCount}</span>
+            </span>
             <span
               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border font-bold shrink-0 ${
                 isOnlineSync
@@ -1021,7 +1051,6 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             </span>
           </div>
 
-          {/* Left Side: Live Voter Counter + Presenter Lock/Controls */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {battle.phase === 'voting' && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#15192b] border border-[#38BDF8]/40 font-mono font-bold text-[#38BDF8]">
@@ -1090,9 +1119,9 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
           </div>
         </div>
 
-        {/* MOBILE-SAFE ZERO-CLIPPING HP BARS + CENTER 10s TIMER */}
+        {/* MOBILE-SAFE ZERO-CLIPPING % HP BARS + STRICT 10s TIMER */}
         <div className="relative z-20 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4 w-full mt-1 shrink-0">
-          {/* Knight HP (Right in RTL) */}
+          {/* Knight HP % (Right in RTL) */}
           <div className="min-w-0 w-full space-y-0.5 sm:space-y-1">
             <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-black min-w-0">
               <span className="flex items-center gap-1 text-[#7DD3FC] truncate min-w-0">
@@ -1101,7 +1130,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                 {knightDominance > 0 && <Zap className="w-3 h-3 text-[#38BDF8] shrink-0 animate-pulse" />}
               </span>
               <span dir="ltr" className="font-mono text-[#FFFFFF] shrink-0 tabular-nums">
-                {battle.knightHp}/{KNIGHT_MAX_HP}
+                {battle.knightHp}%
               </span>
             </div>
             <div className="w-full h-2.5 sm:h-3 bg-[#15192b] rounded-full overflow-hidden border border-[#2b3454] p-0.5 shadow-inner">
@@ -1118,14 +1147,14 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             </div>
           </div>
 
-          {/* CENTER 10-SECOND TIMER */}
+          {/* CENTER STRICT 10-SECOND TIMER */}
           <CountdownBadge
             phase={battle.phase}
             secondsLeft={secondsLeft}
             progressRatio={timerProgress}
           />
 
-          {/* Book Zombie HP (Left in RTL) */}
+          {/* Book Zombie HP % (Left in RTL) */}
           <div className="min-w-0 w-full space-y-0.5 sm:space-y-1">
             <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-black min-w-0">
               <span className="flex items-center gap-1 text-[#D8B4FE] truncate min-w-0">
@@ -1134,7 +1163,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                 {zombieDominance > 0 && <Flame className="w-3 h-3 text-[#EF4444] shrink-0 animate-pulse" />}
               </span>
               <span dir="ltr" className="font-mono text-[#FFFFFF] shrink-0 tabular-nums">
-                {battle.zombieHp}/{ZOMBIE_MAX_HP}
+                {battle.zombieHp}%
               </span>
             </div>
             <div className="w-full h-2.5 sm:h-3 bg-[#15192b] rounded-full overflow-hidden border border-[#3d2552] p-0.5 shadow-inner">
@@ -1146,24 +1175,23 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
           </div>
         </div>
 
-        {/* CHARACTERS STAGE: BOTH SIDE BY SIDE, LARGE, NEVER CLIPPED ON MOBILE */}
+        {/* CHARACTERS STAGE: SIDE BY SIDE, LARGE, ZERO CLIPPING */}
         <div className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-between px-1 sm:px-8 lg:px-20 overflow-hidden">
           {/* Pale-Masked Knight (Right in RTL) */}
           <div className="relative w-[47%] max-w-[260px] h-full flex items-center justify-center">
-            {floatingDamage && floatingDamage.target === 'knight' && (
+            {knightDamagePopup && (
               <div
-                key={floatingDamage.key}
+                key={knightDamagePopup.key}
                 dir="ltr"
                 className="absolute top-1 left-1/2 z-30 pointer-events-none font-mono text-2xl sm:text-4xl font-black text-[#EF4444] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
               >
-                -{floatingDamage.amount} HP
-                {floatingDamage.finishing ? ' KO!' : ''}
+                {knightDamagePopup.label}
               </div>
             )}
 
-            {attackEffect && attackEffect.type === 'zombie-wave' && (
+            {showZombieWave !== null && (
               <svg
-                key={attackEffect.key}
+                key={showZombieWave}
                 viewBox="0 0 140 140"
                 className="absolute inset-0 m-auto w-32 h-32 sm:w-48 sm:h-48 z-30 pointer-events-none animate-dark-wave"
               >
@@ -1182,21 +1210,20 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
 
           {/* Book Zombie Monster (Left in RTL) */}
           <div className="relative w-[47%] max-w-[260px] h-full flex items-center justify-center">
-            {floatingDamage && floatingDamage.target === 'zombie' && (
+            {zombieDamagePopup && (
               <div
-                key={floatingDamage.key}
+                key={zombieDamagePopup.key}
                 dir="ltr"
                 className="absolute top-1 left-1/2 z-30 pointer-events-none font-mono text-2xl sm:text-4xl font-black text-[#38BDF8] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
               >
-                -{floatingDamage.amount} HP
-                {floatingDamage.finishing ? ' KO!' : ''}
+                {zombieDamagePopup.label}
               </div>
             )}
 
-            {attackEffect && attackEffect.type === 'knight-slash' && (
+            {showKnightSlash !== null && (
               <>
                 <svg
-                  key={`${attackEffect.key}-1`}
+                  key={`${showKnightSlash}-1`}
                   viewBox="0 0 140 140"
                   className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-slash-one"
                   style={{ filter: 'drop-shadow(0 0 14px #38BDF8)' }}
@@ -1205,7 +1232,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                   <path d="M 24 120 Q 76 44 130 30" stroke="#38BDF8" strokeWidth="6" fill="none" strokeLinecap="round" />
                 </svg>
                 <svg
-                  key={`${attackEffect.key}-2`}
+                  key={`${showKnightSlash}-2`}
                   viewBox="0 0 140 140"
                   className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-slash-two"
                   style={{ filter: 'drop-shadow(0 0 14px #E0F2FE)' }}
@@ -1238,7 +1265,6 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
          ================================================================= */}
       <section className="relative z-10 h-[38%] min-h-0 w-full rounded-2xl bg-[#0e111b]/95 border border-[#252b44] p-2 sm:p-3 shadow-[0_-4px_24px_rgba(0,0,0,0.6)] flex flex-col justify-between gap-1.5 overflow-hidden">
         {battle.phase === 'lobby' ? (
-          /* WAITING FOR PRESENTER PANEL */
           <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 px-2">
             {isPresenterUnlocked ? (
               <>
@@ -1247,7 +1273,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                   <span>وضع المُقدّم مفعّل — جاهز للإطلاق للجميع</span>
                 </div>
                 <p className="text-xs text-[#CBD5E1] max-w-md">
-                  عند الضغط أدناه ستنطلق الموجة الأولى مع عداد 10 ثوانٍ في نفس اللحظة على جميع هواتف القاعة.
+                  8 أسئلة متتالية (10 ثوانٍ لكل سؤال) وحسم نهائي مؤكد في السؤال الثامن (فوز 5+ · تعادل 4-4 · خسارة 3-).
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2 w-full max-w-md">
                   <button
@@ -1269,48 +1295,49 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                   بانتظار بدء المعركة من المُقدّم...
                 </h2>
                 <p className="text-[11px] sm:text-xs text-[#94A3B8] max-w-md">
-                  أبقِ هذه الشاشة مفتوحة؛ ستظهر الأسئلة وعداد الـ 10 ثوانٍ تلقائياً فور إطلاق المعركة!
+                  أبقِ هذه الشاشة مفتوحة؛ ستنطلق الأسئلة الثمانية بعداد 10 ثوانٍ تلقائياً فور البدء!
                 </p>
               </>
             )}
           </div>
         ) : battle.phase === 'finished' ? (
-          /* DECISIVE VICTORY / DEFEAT SUMMARY */
+          /* 3 FINAL OUTCOME SCREENS: WIN (5+) / DRAW (4-4) / LOSS (3-) */
           <div className="flex-1 flex flex-col justify-between gap-1.5 text-center animate-fadeIn">
             <div className="flex flex-wrap items-center justify-center gap-2">
-              {knightVictory ? (
+              {resolvedFinalOutcome === 'knight-win' ? (
                 <Trophy className="w-5 h-5 text-[#F59E0B] shrink-0" />
+              ) : resolvedFinalOutcome === 'draw' ? (
+                <Scale className="w-5 h-5 text-[#38BDF8] shrink-0" />
               ) : (
                 <Skull className="w-5 h-5 text-[#EF4444] shrink-0" />
               )}
               <h2 className="text-sm sm:text-lg font-black text-[#FFFFFF]">
-                {knightVictory
-                  ? 'انتصار حاسم لفارس المعايير!'
-                  : 'انتصر وحش زومبي الكتب هذه المرة!'}
+                {resolvedFinalOutcome === 'knight-win'
+                  ? 'انتصار الفارس! تم القضاء على وحش الكتاب!'
+                  : resolvedFinalOutcome === 'draw'
+                  ? 'تعادل ملحمي! (4 إجابات صحيحة مقابل 4 خاطئة)'
+                  : 'هزيمة الفارس أمام وحش كتب الفوضى!'}
               </h2>
-              <span className="text-[11px] font-mono font-bold bg-[#15192b] px-2 py-0.5 rounded border border-[#2d3554] text-[#38BDF8]">
-                الفارس {battle.knightHp} HP — الكتاب {battle.zombieHp} HP
-              </span>
             </div>
 
             <div className="grid grid-cols-3 gap-1.5">
               <div className="rounded-lg bg-[#141828] border border-[#252b44] p-1.5">
                 <div className="text-base sm:text-lg font-mono font-black text-[#10B981]">
-                  {wavesWon}/{battle.history.length}
+                  {battle.correctAnswersCount} / 8
                 </div>
-                <div className="text-[10px] text-[#94A3B8]">الموجات الرابحة</div>
+                <div className="text-[10px] text-[#94A3B8]">إجابات صحيحة</div>
+              </div>
+              <div className="rounded-lg bg-[#141828] border border-[#252b44] p-1.5">
+                <div className="text-base sm:text-lg font-mono font-black text-[#EF4444]">
+                  {battle.wrongAnswersCount} / 8
+                </div>
+                <div className="text-[10px] text-[#94A3B8]">إجابات خاطئة</div>
               </div>
               <div className="rounded-lg bg-[#141828] border border-[#252b44] p-1.5">
                 <div className="text-base sm:text-lg font-mono font-black text-[#38BDF8]">
                   {avgAccuracy}%
                 </div>
                 <div className="text-[10px] text-[#94A3B8]">متوسط الدقة</div>
-              </div>
-              <div className="rounded-lg bg-[#141828] border border-[#252b44] p-1.5">
-                <div className="text-base sm:text-lg font-mono font-black text-[#F59E0B]">
-                  {totalDamageDealt}
-                </div>
-                <div className="text-[10px] text-[#94A3B8]">ضرر الفارس</div>
               </div>
             </div>
 
@@ -1321,11 +1348,11 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                 className="w-full py-2 px-4 rounded-xl bg-gradient-to-l from-[#10B981] to-[#38BDF8] hover:brightness-110 active:scale-[0.98] text-[#08090d] text-xs sm:text-sm font-black flex items-center justify-center gap-2 cursor-pointer min-h-[40px]"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>إعادة بدء المعركة للجميع</span>
+                <span>إعادة المعركة للجميع</span>
               </button>
             ) : (
               <p className="text-[11px] text-[#94A3B8]">
-                انتهت المعركة! يمكنك العودة للعرض النظري من الزر بالأعلى أو انتظار جولة جديدة من المُقدّم.
+                الصحة النهائية: الفارس {battle.knightHp}% مقابل الكتاب {battle.zombieHp}% — بانتظار المُقدّم لإعادة المعركة أو العودة للعرض النظري.
               </p>
             )}
           </div>
@@ -1338,13 +1365,12 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                 style={{ fontSize: 'clamp(11.5px, 3vw, 15px)' }}
               >
                 <span className="text-[#38BDF8] font-mono ml-1">
-                  {isFinalWave ? 'س8 (قاضية):' : `س${currentQuestion.id}:`}
+                  {isFinalWave ? 'س8 (الحاسمة):' : `س${currentQuestion.id}:`}
                 </span>
                 <BidiText text={currentQuestion.question} />
               </h2>
             </div>
 
-            {/* 3 Thumb-Friendly Buttons strictly contained inside 38% bottom section */}
             <div className="flex-1 min-h-0 grid grid-rows-3 gap-1 sm:gap-1.5">
               {(['A', 'B', 'C'] as VoteOptionKey[]).map((key) => {
                 const isSelected = lockedChoice === key;
@@ -1437,7 +1463,6 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
               })}
             </div>
 
-            {/* Ultra-Compact Bottom Feedback Line */}
             <div className="shrink-0 flex items-center justify-between gap-2 text-[10.5px] sm:text-xs min-h-[18px]">
               {battle.phase === 'voting' ? (
                 lockedChoice ? (
@@ -1459,7 +1484,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
 
               {battle.phase === 'resolving' && (
                 <span className="font-mono text-[10px] font-bold text-[#38BDF8] shrink-0">
-                  التالي خلال {secondsLeft}ث
+                  {isFinalWave ? `النتيجة خلال ${secondsLeft}ث` : `التالي خلال ${secondsLeft}ث`}
                 </span>
               )}
             </div>

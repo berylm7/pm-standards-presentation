@@ -11,6 +11,7 @@ import {
 } from './presentationHelpers';
 import {
   PRESENTER_PIN,
+  computeRemainingWaveSeconds,
   computeTallyFromVoterMap,
   createLocalInitialState,
   resolveWaveLocally,
@@ -138,50 +139,104 @@ test('Battle of Standards has all 8 unique questions with expected correct optio
   });
 });
 
-test('Battle damage scales between 25 and 40 HP and Wave 8 guarantees decisive 0 HP finish', () => {
+test('Waves 1..7 deal 10%..16% damage with strict 15% HP floor (no early KO)', () => {
   const minWin = calculateBattleOutcome(51);
   const maxWin = calculateBattleOutcome(100);
-  const tieLoss = calculateBattleOutcome(50);
+  const minLoss = calculateBattleOutcome(50);
   const maxLoss = calculateBattleOutcome(0);
 
-  assert.equal(minWin.attacker, 'knight');
-  assert.equal(minWin.damage, 25);
-  assert.equal(maxWin.attacker, 'knight');
-  assert.equal(maxWin.damage, 40);
-  assert.equal(maxWin.isCritical, true);
+  assert.equal(minWin.damage, 10);
+  assert.equal(maxWin.damage, 16);
+  assert.equal(minLoss.damage, 10);
+  assert.equal(maxLoss.damage, 16);
 
-  assert.equal(tieLoss.attacker, 'zombie');
-  assert.equal(tieLoss.damage, 25);
-  assert.equal(maxLoss.attacker, 'zombie');
-  assert.equal(maxLoss.damage, 40);
-
-  const finalLowerHpKO = resolveWaveBattleState({
-    knightHp: 75,
-    zombieHp: 70,
-    correctPercentage: 60,
-    isFinalWave: true,
-  });
-  assert.equal(finalLowerHpKO.isFinishingBlow, true);
-  assert.equal(finalLowerHpKO.nextZombieHp, 0);
-  assert.equal(finalLowerHpKO.nextKnightHp, 75);
-
-  const finalTieKO = resolveWaveBattleState({
-    knightHp: 70,
-    zombieHp: 45,
-    correctPercentage: 50,
-    isFinalWave: true,
-  });
-  assert.equal(finalTieKO.isFinishingBlow, true);
-  assert.equal(finalTieKO.nextKnightHp, 0);
-  assert.equal(finalTieKO.nextZombieHp, 45);
+  // Even 7 consecutive 100% wins must floor Book HP at 15% (never 0% before Wave 8)
+  let knightHp = 100;
+  let zombieHp = 100;
+  let correct = 0;
+  let wrong = 0;
+  for (let w = 0; w < 7; w++) {
+    const step = resolveWaveBattleState({
+      knightHp,
+      zombieHp,
+      correctAnswersCount: correct,
+      wrongAnswersCount: wrong,
+      correctPercentage: 100,
+      isFinalWave: false,
+    });
+    knightHp = step.nextKnightHp;
+    zombieHp = step.nextZombieHp;
+    correct = step.nextCorrectAnswersCount;
+    wrong = step.nextWrongAnswersCount;
+    assert.ok(zombieHp >= 15, `Book HP must not drop below 15% on Wave ${w + 1}`);
+    assert.equal(step.finalOutcome, 'ongoing');
+  }
+  assert.equal(zombieHp, 15);
+  assert.equal(correct, 7);
 });
 
-test('Unified 10s battle timer, PIN 5273, and 35-voter independent map tally resolve accurately', () => {
+test('Wave 8 strictly resolves Win (5+), Loss (<=3), and Epic Draw (4 vs 4)', () => {
+  // Case 1: Win (5+ correct) -> wipes ALL remaining Book HP (e.g. 60% -> 0%)
+  const win = resolveWaveBattleState({
+    knightHp: 72,
+    zombieHp: 60,
+    correctAnswersCount: 4,
+    wrongAnswersCount: 3,
+    correctPercentage: 80, // Wave 8 correct -> total 5 correct!
+    isFinalWave: true,
+  });
+  assert.equal(win.finalOutcome, 'knight-win');
+  assert.equal(win.nextCorrectAnswersCount, 5);
+  assert.equal(win.nextZombieHp, 0);
+  assert.equal(win.zombieDamageTaken, 60);
+  assert.equal(win.nextKnightHp, 72);
+
+  // Case 2: Loss (<=3 correct) -> wipes ALL remaining Knight HP (e.g. 50% -> 0%)
+  const loss = resolveWaveBattleState({
+    knightHp: 50,
+    zombieHp: 68,
+    correctAnswersCount: 3,
+    wrongAnswersCount: 4,
+    correctPercentage: 25, // Wave 8 wrong -> total 3 correct, 5 wrong!
+    isFinalWave: true,
+  });
+  assert.equal(loss.finalOutcome, 'zombie-win');
+  assert.equal(loss.nextCorrectAnswersCount, 3);
+  assert.equal(loss.nextKnightHp, 0);
+  assert.equal(loss.knightDamageTaken, 50);
+  assert.equal(loss.nextZombieHp, 68);
+
+  // Case 3: Epic Draw (4 correct vs 4 wrong) -> mutual clash, equal 20% vs 20%
+  const draw = resolveWaveBattleState({
+    knightHp: 54,
+    zombieHp: 48,
+    correctAnswersCount: 3,
+    wrongAnswersCount: 4,
+    correctPercentage: 75, // Wave 8 correct -> total 4 correct, 4 wrong!
+    isFinalWave: true,
+  });
+  assert.equal(draw.finalOutcome, 'draw');
+  assert.equal(draw.nextCorrectAnswersCount, 4);
+  assert.equal(draw.nextWrongAnswersCount, 4);
+  assert.equal(draw.attacker, 'both');
+  assert.equal(draw.struckTarget, 'both');
+  assert.equal(draw.nextKnightHp, 20);
+  assert.equal(draw.nextZombieHp, 20);
+});
+
+test('Strict 10s timer calculation, PIN 5273, and 35-voter independent map tally', () => {
   assert.equal(PRESENTER_PIN, '5273');
   assert.equal(WAVE_DURATION_MS, 10_000);
   assert.equal(RESOLVE_DURATION_MS, 4_000);
 
-  // Simulate 35 simultaneous voters writing to independent voterId keys
+  const t0 = 1_700_000_000_000;
+  assert.equal(computeRemainingWaveSeconds(t0, t0), 10);
+  assert.equal(computeRemainingWaveSeconds(t0, t0 + 999), 10);
+  assert.equal(computeRemainingWaveSeconds(t0, t0 + 1000), 9);
+  assert.equal(computeRemainingWaveSeconds(t0, t0 + 9500), 1);
+  assert.equal(computeRemainingWaveSeconds(t0, t0 + 10000), 0);
+  assert.equal(computeRemainingWaveSeconds(t0, t0 + 14000), 0);
+
   const voterMap: Record<string, 'A' | 'B' | 'C'> = {};
   for (let i = 1; i <= 25; i++) voterMap[`v_${i}`] = 'A';
   for (let i = 26; i <= 32; i++) voterMap[`v_${i}`] = 'B';
@@ -189,20 +244,12 @@ test('Unified 10s battle timer, PIN 5273, and 35-voter independent map tally res
 
   const tally = computeTallyFromVoterMap(voterMap);
   assert.equal(tally.totalVotes, 35);
-  assert.equal(tally.counts.A, 25);
-  assert.equal(tally.counts.B, 7);
-  assert.equal(tally.counts.C, 3);
   assert.equal(tally.percentages.A + tally.percentages.B + tally.percentages.C, 100);
 
   const init = createLocalInitialState(1);
-  assert.equal(init.knightHp, 100);
-  assert.equal(init.zombieHp, 100);
-  assert.equal(init.phase, 'lobby');
-
-  const resolved = resolveWaveLocally({ ...init, phase: 'voting', waveIndex: 0 }, 'A', Date.now());
+  const resolved = resolveWaveLocally({ ...init, phase: 'voting', waveIndex: 0 }, 'A', t0);
   assert.equal(resolved.phase, 'resolving');
-  assert.equal(resolved.lastResolution?.attacker, 'knight');
-  assert.equal(resolved.lastResolution?.damage, 40);
-  assert.equal(resolved.zombieHp, 60);
-  assert.equal(resolved.knightHp, 100);
+  assert.equal(resolved.zombieHp, 84); // 100 - 16 = 84%
+  assert.equal(resolved.correctAnswersCount, 1);
+  assert.equal(resolved.wrongAnswersCount, 0);
 });

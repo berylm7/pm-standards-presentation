@@ -1,5 +1,8 @@
 import { BATTLE_QUESTIONS, VoteOptionKey } from '../data/battleQuestions';
-import { resolveWaveBattleState } from '../utils/presentationHelpers';
+import {
+  BattleFinalOutcome,
+  resolveWaveBattleState,
+} from '../utils/presentationHelpers';
 
 export type BattlePhase = 'lobby' | 'voting' | 'resolving' | 'finished';
 
@@ -11,9 +14,12 @@ export const ZOMBIE_MAX_HP = 100;
 
 export interface WaveResolutionSnapshot {
   waveIndex: number;
-  attacker: 'knight' | 'zombie';
-  struckTarget: 'knight' | 'zombie';
+  finalOutcome: BattleFinalOutcome;
+  attacker: 'knight' | 'zombie' | 'both';
+  struckTarget: 'knight' | 'zombie' | 'both';
   damage: number;
+  knightDamageTaken: number;
+  zombieDamageTaken: number;
   correctPercentage: number;
   isCritical: boolean;
   isFinishingBlow: boolean;
@@ -24,7 +30,7 @@ export interface WaveResolutionSnapshot {
 
 export interface BattleHistoryItem {
   waveId: number;
-  attacker: 'knight' | 'zombie';
+  attacker: 'knight' | 'zombie' | 'both';
   damage: number;
   correctPercentage: number;
   isFinishingBlow: boolean;
@@ -40,6 +46,9 @@ export interface UnifiedBattleState {
   resolveDurationMs: number;
   knightHp: number;
   zombieHp: number;
+  correctAnswersCount: number;
+  wrongAnswersCount: number;
+  finalOutcome: BattleFinalOutcome;
   counts: Record<VoteOptionKey, number>;
   totalVotes: number;
   percentages: Record<VoteOptionKey, number>;
@@ -49,13 +58,9 @@ export interface UnifiedBattleState {
   updatedAt: number;
 }
 
-const CHANNEL_NAME = 'pm_unified_battle_v3';
+const CHANNEL_NAME = 'pm_unified_battle_v4';
 const FIREBASE_DB_URL = (import.meta as any).env?.VITE_FIREBASE_DATABASE_URL as string | undefined;
 
-/**
- * Generates a per-browser-tab unique voterId stored in sessionStorage
- * so 35+ simultaneous voters write to independent paths without collisions.
- */
 export function getOrCreateSessionVoterId(): string {
   if (typeof window === 'undefined') {
     return `v_${Math.random().toString(36).slice(2, 10)}`;
@@ -123,6 +128,19 @@ export function computeTallyFromVoterMap(
   };
 }
 
+/**
+ * Pure strict 10-second remaining seconds calculator:
+ * Math.max(0, 10 - Math.floor((now - waveStartTimestamp) / 1000))
+ */
+export function computeRemainingWaveSeconds(
+  waveStartTimestamp: number,
+  now: number,
+  durationSec = 10
+): number {
+  const elapsedSec = Math.max(0, Math.floor((now - waveStartTimestamp) / 1000));
+  return Math.max(0, durationSec - elapsedSec);
+}
+
 export function createLocalInitialState(roundId = 1): UnifiedBattleState {
   const now = Date.now();
   return {
@@ -135,6 +153,9 @@ export function createLocalInitialState(roundId = 1): UnifiedBattleState {
     resolveDurationMs: RESOLVE_DURATION_MS,
     knightHp: KNIGHT_MAX_HP,
     zombieHp: ZOMBIE_MAX_HP,
+    correctAnswersCount: 0,
+    wrongAnswersCount: 0,
+    finalOutcome: 'ongoing',
     counts: { A: 0, B: 0, C: 0 },
     totalVotes: 0,
     percentages: { A: 0, B: 0, C: 0 },
@@ -159,18 +180,11 @@ export function resolveWaveLocally(
   const resolved = resolveWaveBattleState({
     knightHp: prev.knightHp,
     zombieHp: prev.zombieHp,
+    correctAnswersCount: prev.correctAnswersCount,
+    wrongAnswersCount: prev.wrongAnswersCount,
     correctPercentage: correctPct,
     isFinalWave,
   });
-
-  const struckTarget: 'knight' | 'zombie' =
-    resolved.isFinishingBlow && resolved.finisherLoser
-      ? resolved.finisherLoser
-      : resolved.outcome.attacker === 'knight'
-      ? 'zombie'
-      : 'knight';
-
-  const finalAttacker: 'knight' | 'zombie' = struckTarget === 'zombie' ? 'knight' : 'zombie';
 
   return {
     ...prev,
@@ -178,14 +192,20 @@ export function resolveWaveLocally(
     resolveStartedAt: now,
     knightHp: resolved.nextKnightHp,
     zombieHp: resolved.nextZombieHp,
+    correctAnswersCount: resolved.nextCorrectAnswersCount,
+    wrongAnswersCount: resolved.nextWrongAnswersCount,
+    finalOutcome: resolved.finalOutcome,
     counts,
     totalVotes,
     percentages,
     lastResolution: {
       waveIndex: prev.waveIndex,
-      attacker: finalAttacker,
-      struckTarget,
+      finalOutcome: resolved.finalOutcome,
+      attacker: resolved.attacker,
+      struckTarget: resolved.struckTarget,
       damage: resolved.appliedDamage,
+      knightDamageTaken: resolved.knightDamageTaken,
+      zombieDamageTaken: resolved.zombieDamageTaken,
       correctPercentage: correctPct,
       isCritical: resolved.outcome.isCritical || resolved.isFinishingBlow,
       isFinishingBlow: resolved.isFinishingBlow,
@@ -197,7 +217,7 @@ export function resolveWaveLocally(
       ...prev.history,
       {
         waveId: prev.waveIndex + 1,
-        attacker: finalAttacker,
+        attacker: resolved.attacker,
         damage: resolved.appliedDamage,
         correctPercentage: correctPct,
         isFinishingBlow: resolved.isFinishingBlow,
@@ -267,11 +287,6 @@ export async function fetchLiveBattleState(): Promise<UnifiedBattleState | null>
   return null;
 }
 
-/**
- * Sends presenter actions (authenticated with PIN 5273) or independent voter path writes.
- * If VITE_FIREBASE_DATABASE_URL is configured, also mirrors the voter's own path
- * `votes/wave_{roundId}_{waveIndex}/{voterId}.json` for zero-contention realtime aggregation.
- */
 export async function sendBattleAction(
   payload:
     | { action: 'start'; pin: string }
