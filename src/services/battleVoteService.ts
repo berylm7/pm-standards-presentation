@@ -9,6 +9,10 @@ import {
 } from 'firebase/database';
 import { BATTLE_QUESTIONS, VoteOptionKey } from '../data/battleQuestions';
 import {
+  BattleAvatarId,
+  isValidAvatarId,
+} from '../components/BattleAvatars';
+import {
   BattleFinalOutcome,
   resolveWaveBattleState,
 } from '../utils/presentationHelpers';
@@ -20,8 +24,42 @@ export const PRESENTER_PIN = '5273';
 export const TOTAL_WAVES = BATTLE_QUESTIONS.length; // 8
 export const KNIGHT_MAX_HP = 100;
 export const BOOK_MAX_HP = 100;
+export const MIN_PLAYER_NAME_LENGTH = 2;
+export const MAX_PLAYER_NAME_LENGTH = 20;
 
 export const BATTLE_STATE_PATH = 'battleState';
+
+export interface BattlePlayerProfile {
+  voterId: string;
+  name: string;
+  avatarId: BattleAvatarId;
+  joinedAt: number;
+}
+
+export interface SavedLocalPlayerProfile {
+  voterId: string;
+  name: string;
+  avatarId: BattleAvatarId;
+  lastSessionId?: string;
+}
+
+export interface StoredWaveVote {
+  choice: VoteOptionKey;
+  isCorrect: boolean;
+  responseMs: number;
+  votedAt: number;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  voterId: string;
+  name: string;
+  avatarId: BattleAvatarId;
+  correctCount: number;
+  wrongCount: number;
+  totalResponseMs: number;
+  joinedAt: number;
+}
 
 export interface WaveResolutionSnapshot {
   attackEventId: string;
@@ -53,6 +91,7 @@ export interface UnifiedBattleState {
   sessionId: string;
   phase: BattlePhase;
   waveIndex: number;
+  waveOpenedAt: number | null;
   knightHp: number;
   bookHp: number;
   knightWins: number;
@@ -66,15 +105,43 @@ export interface UnifiedBattleState {
 
 export interface WaveVotesSnapshot {
   voterMap: Record<string, VoteOptionKey>;
+  voteDetailsMap: Record<string, StoredWaveVote>;
   counts: Record<VoteOptionKey, number>;
   totalVotes: number;
   percentages: Record<VoteOptionKey, number>;
 }
 
+export interface SessionPlayersSnapshot {
+  playersMap: Record<string, BattlePlayerProfile>;
+  playersList: BattlePlayerProfile[];
+}
+
+export type AllSessionVotesMap = Record<string, Record<string, StoredWaveVote>>;
+
+function sanitizeFirebaseKey(key: string): string {
+  return key.replace(/[.#$/[\]]/g, '_');
+}
+
 /**
- * Isolated per-session, per-wave, per-student path in Firebase Realtime Database:
+ * Isolated per-session, per-player path in Firebase Realtime Database:
+ * sessions/{sessionId}/players/{voterId}
+ */
+export function getPlayersCollectionPath(sessionId: string): string {
+  return `sessions/${sessionId}/players`;
+}
+
+export function getPlayerPath(sessionId: string, voterId: string): string {
+  return `${getPlayersCollectionPath(sessionId)}/${sanitizeFirebaseKey(voterId)}`;
+}
+
+/**
+ * Isolated per-session, per-wave, per-student vote path in Firebase Realtime Database:
  * sessions/{sessionId}/votes/wave_{waveIndex}/{voterId}
  */
+export function getSessionVotesRootPath(sessionId: string): string {
+  return `sessions/${sessionId}/votes`;
+}
+
 export function getWaveVotesCollectionPath(sessionId: string, waveIndex: number): string {
   return `sessions/${sessionId}/votes/wave_${waveIndex}`;
 }
@@ -84,8 +151,7 @@ export function getStudentVotePath(
   waveIndex: number,
   voterId: string
 ): string {
-  const safeVoterId = voterId.replace(/[.#$/[\]]/g, '_');
-  return `${getWaveVotesCollectionPath(sessionId, waveIndex)}/${safeVoterId}`;
+  return `${getWaveVotesCollectionPath(sessionId, waveIndex)}/${sanitizeFirebaseKey(voterId)}`;
 }
 
 export function generateSessionId(): string {
@@ -101,6 +167,7 @@ export function createInitialBattleState(sessionId = generateSessionId()): Unifi
     sessionId,
     phase: 'lobby',
     waveIndex: 0,
+    waveOpenedAt: null,
     knightHp: KNIGHT_MAX_HP,
     bookHp: BOOK_MAX_HP,
     knightWins: 0,
@@ -111,6 +178,30 @@ export function createInitialBattleState(sessionId = generateSessionId()): Unifi
     history: [],
     updatedAt: Date.now(),
   };
+}
+
+/**
+ * Validates and normalizes player name (2..20 chars, non-empty).
+ */
+export function validatePlayerName(
+  rawName: string
+): { valid: boolean; cleaned: string; error?: string } {
+  const cleaned = rawName.replace(/\s+/g, ' ').trim();
+  if (cleaned.length < MIN_PLAYER_NAME_LENGTH) {
+    return {
+      valid: false,
+      cleaned,
+      error: `يرجى إدخال اسم لا يقل عن ${MIN_PLAYER_NAME_LENGTH} أحرف.`,
+    };
+  }
+  if (cleaned.length > MAX_PLAYER_NAME_LENGTH) {
+    return {
+      valid: false,
+      cleaned: cleaned.slice(0, MAX_PLAYER_NAME_LENGTH),
+      error: `الحد الأقصى للاسم هو ${MAX_PLAYER_NAME_LENGTH} حرفاً.`,
+    };
+  }
+  return { valid: true, cleaned };
 }
 
 /**
@@ -135,6 +226,7 @@ export function normalizeBattleState(raw: unknown): UnifiedBattleState | null {
     sessionId: obj.sessionId,
     phase,
     waveIndex,
+    waveOpenedAt: typeof obj.waveOpenedAt === 'number' ? obj.waveOpenedAt : null,
     knightHp: typeof obj.knightHp === 'number' ? obj.knightHp : KNIGHT_MAX_HP,
     bookHp: typeof obj.bookHp === 'number' ? obj.bookHp : BOOK_MAX_HP,
     knightWins: typeof obj.knightWins === 'number' ? obj.knightWins : 0,
@@ -156,13 +248,56 @@ export function normalizeBattleState(raw: unknown): UnifiedBattleState | null {
 }
 
 /**
- * Persists a unique voterId per device/browser so refreshing mid-question
- * does NOT allow voting twice on the same wave.
+ * Extracts a structured `StoredWaveVote` from either the rich object format
+ * `{ choice, isCorrect, responseMs, votedAt }` or a legacy string `'A'|'B'|'C'`.
+ */
+export function parseStoredVote(raw: unknown, waveIndex: number): StoredWaveVote | null {
+  const correctOpt = BATTLE_QUESTIONS[waveIndex]?.correctOption ?? 'A';
+
+  if (raw === 'A' || raw === 'B' || raw === 'C') {
+    return {
+      choice: raw,
+      isCorrect: raw === correctOpt,
+      responseMs: 0,
+      votedAt: 0,
+    };
+  }
+
+  if (raw && typeof raw === 'object') {
+    const obj = raw as Partial<StoredWaveVote>;
+    if (obj.choice === 'A' || obj.choice === 'B' || obj.choice === 'C') {
+      const responseMs =
+        typeof obj.responseMs === 'number' && Number.isFinite(obj.responseMs) && obj.responseMs >= 0
+          ? Math.round(obj.responseMs)
+          : 0;
+      return {
+        choice: obj.choice,
+        isCorrect: obj.choice === correctOpt,
+        responseMs,
+        votedAt: typeof obj.votedAt === 'number' ? obj.votedAt : 0,
+      };
+    }
+  }
+
+  return null;
+}
+
+const PLAYER_PROFILE_SESSION_KEY = 'pm_battle_player_profile_v1';
+
+/**
+ * Persists a unique voterId per browser session (synced with localStorage)
+ * so refreshing mid-question preserves player identity and prevents duplicate voting.
  */
 export function getOrCreatePersistentVoterId(): string {
   if (typeof window === 'undefined') {
     return `v_${Math.random().toString(36).slice(2, 12)}`;
   }
+
+  const savedProfile = getSavedPlayerProfile();
+  if (savedProfile?.voterId) {
+    return savedProfile.voterId;
+  }
+
   const key = 'pm_battle_persistent_voter_id_v5';
   const createId = () => {
     const rand =
@@ -173,11 +308,12 @@ export function getOrCreatePersistentVoterId(): string {
   };
 
   try {
-    let id = window.localStorage.getItem(key);
+    let id = window.sessionStorage.getItem(key) || window.localStorage.getItem(key);
     if (!id) {
       id = createId();
-      window.localStorage.setItem(key, id);
     }
+    window.sessionStorage.setItem(key, id);
+    window.localStorage.setItem(key, id);
     return id;
   } catch {
     try {
@@ -190,6 +326,42 @@ export function getOrCreatePersistentVoterId(): string {
     } catch {
       return createId();
     }
+  }
+}
+
+export function getSavedPlayerProfile(): SavedLocalPlayerProfile | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(PLAYER_PROFILE_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedLocalPlayerProfile>;
+    if (
+      typeof parsed.voterId === 'string' &&
+      parsed.voterId.length > 0 &&
+      typeof parsed.name === 'string' &&
+      parsed.name.trim().length >= MIN_PLAYER_NAME_LENGTH &&
+      isValidAvatarId(parsed.avatarId)
+    ) {
+      return {
+        voterId: parsed.voterId,
+        name: parsed.name.trim(),
+        avatarId: parsed.avatarId,
+        lastSessionId:
+          typeof parsed.lastSessionId === 'string' ? parsed.lastSessionId : undefined,
+      };
+    }
+  } catch {
+    // Ignore storage parse error
+  }
+  return null;
+}
+
+export function savePlayerProfile(profile: SavedLocalPlayerProfile): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(PLAYER_PROFILE_SESSION_KEY, JSON.stringify(profile));
+  } catch {
+    // Ignore storage restriction
   }
 }
 
@@ -257,6 +429,67 @@ export function didKnightWinTally(
   const maxOtherCount = Math.max(...otherKeys.map((k) => counts[k]));
 
   return correctCount * 2 > totalVotes || correctCount > maxOtherCount;
+}
+
+/**
+ * Pure deterministic leaderboard calculator for 40+ concurrent players across all 8 waves:
+ * - `correctCount`: number of waves answered correctly (verified against BATTLE_QUESTIONS)
+ * - `wrongCount`: strictly `TOTAL_WAVES - correctCount` (so correct + wrong === 8 always)
+ * - Tie-breaker: lowest `totalResponseMs` across correct answers (fastest fair speed wins),
+ *   then earliest `joinedAt`.
+ */
+export function computeLeaderboard(
+  playersMap: Record<string, BattlePlayerProfile>,
+  allWavesVotes: AllSessionVotesMap
+): LeaderboardEntry[] {
+  const entries: Omit<LeaderboardEntry, 'rank'>[] = [];
+
+  for (const player of Object.values(playersMap)) {
+    let correctCount = 0;
+    let correctResponseMs = 0;
+    let answeredResponseMs = 0;
+
+    for (let w = 0; w < TOTAL_WAVES; w++) {
+      const waveBucket = allWavesVotes[`wave_${w}`];
+      const rawVote = waveBucket?.[player.voterId] ?? waveBucket?.[sanitizeFirebaseKey(player.voterId)];
+      const parsed = parseStoredVote(rawVote, w);
+      if (parsed) {
+        answeredResponseMs += parsed.responseMs;
+        if (parsed.isCorrect) {
+          correctCount += 1;
+          correctResponseMs += parsed.responseMs;
+        }
+      }
+    }
+
+    const wrongCount = Math.max(0, TOTAL_WAVES - correctCount);
+    const totalResponseMs = correctCount > 0 ? correctResponseMs : answeredResponseMs;
+
+    entries.push({
+      voterId: player.voterId,
+      name: player.name,
+      avatarId: player.avatarId,
+      correctCount,
+      wrongCount,
+      totalResponseMs,
+      joinedAt: player.joinedAt,
+    });
+  }
+
+  entries.sort((a, b) => {
+    if (b.correctCount !== a.correctCount) {
+      return b.correctCount - a.correctCount;
+    }
+    if (a.totalResponseMs !== b.totalResponseMs) {
+      return a.totalResponseMs - b.totalResponseMs;
+    }
+    return a.joinedAt - b.joinedAt;
+  });
+
+  return entries.map((entry, idx) => ({
+    ...entry,
+    rank: idx + 1,
+  }));
 }
 
 /**
@@ -353,6 +586,7 @@ export function applyAdvanceFromResult(
     return {
       ...current,
       phase: 'finished',
+      waveOpenedAt: null,
       updatedAt: now,
     };
   }
@@ -361,6 +595,7 @@ export function applyAdvanceFromResult(
     ...current,
     phase: 'voting',
     waveIndex: expectedWaveIndex + 1,
+    waveOpenedAt: now,
     updatedAt: now,
   };
 }
@@ -435,6 +670,83 @@ export function subscribeBattleState(
 }
 
 /**
+ * Real-time listener for registered players in the current session:
+ * `sessions/{sessionId}/players`
+ */
+export function subscribeSessionPlayers(
+  sessionId: string,
+  onPlayers: (snapshot: SessionPlayersSnapshot) => void
+): Unsubscribe {
+  const db = getBattleDatabase();
+  if (!db || !sessionId || sessionId === 'boot') {
+    onPlayers({ playersMap: {}, playersList: [] });
+    return () => {};
+  }
+
+  const playersRef = ref(db, getPlayersCollectionPath(sessionId));
+  return onValue(playersRef, (snap) => {
+    const raw = snap.val();
+    const playersMap: Record<string, BattlePlayerProfile> = {};
+    if (raw && typeof raw === 'object') {
+      for (const [vid, val] of Object.entries(raw as Record<string, unknown>)) {
+        if (val && typeof val === 'object') {
+          const obj = val as Partial<BattlePlayerProfile>;
+          if (typeof obj.name === 'string' && obj.name.trim().length >= MIN_PLAYER_NAME_LENGTH) {
+            const safeVid = sanitizeFirebaseKey(obj.voterId || vid);
+            playersMap[safeVid] = {
+              voterId: safeVid,
+              name: obj.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH),
+              avatarId: isValidAvatarId(obj.avatarId) ? obj.avatarId : 'pale-knight',
+              joinedAt: typeof obj.joinedAt === 'number' ? obj.joinedAt : 0,
+            };
+          }
+        }
+      }
+    }
+    const playersList = Object.values(playersMap).sort((a, b) => a.joinedAt - b.joinedAt);
+    onPlayers({ playersMap, playersList });
+  });
+}
+
+/**
+ * Registers a student in their own isolated path:
+ * `sessions/{sessionId}/players/{voterId}`
+ */
+export async function registerBattlePlayer(params: {
+  sessionId: string;
+  voterId: string;
+  name: string;
+  avatarId: BattleAvatarId;
+}): Promise<BattlePlayerProfile> {
+  const db = getBattleDatabase();
+  if (!db) throw new Error('Database not configured');
+
+  const check = validatePlayerName(params.name);
+  if (!check.valid) {
+    throw new Error(check.error || 'الاسم غير صالح');
+  }
+
+  const safeVoterId = sanitizeFirebaseKey(params.voterId);
+  const profile: BattlePlayerProfile = {
+    voterId: safeVoterId,
+    name: check.cleaned,
+    avatarId: isValidAvatarId(params.avatarId) ? params.avatarId : 'pale-knight',
+    joinedAt: Date.now(),
+  };
+
+  await set(ref(db, getPlayerPath(params.sessionId, safeVoterId)), profile);
+
+  savePlayerProfile({
+    voterId: safeVoterId,
+    name: profile.name,
+    avatarId: profile.avatarId,
+    lastSessionId: params.sessionId,
+  });
+
+  return profile;
+}
+
+/**
  * Real-time listener for isolated wave votes at:
  * `sessions/{sessionId}/votes/wave_{waveIndex}`
  */
@@ -444,9 +756,10 @@ export function subscribeWaveVotes(
   onVotes: (snapshot: WaveVotesSnapshot) => void
 ): Unsubscribe {
   const db = getBattleDatabase();
-  if (!db || !sessionId) {
+  if (!db || !sessionId || sessionId === 'boot') {
     onVotes({
       voterMap: {},
+      voteDetailsMap: {},
       counts: { A: 0, B: 0, C: 0 },
       totalVotes: 0,
       percentages: { A: 0, B: 0, C: 0 },
@@ -458,35 +771,92 @@ export function subscribeWaveVotes(
   return onValue(waveVotesRef, (snap) => {
     const raw = snap.val();
     const voterMap: Record<string, VoteOptionKey> = {};
+    const voteDetailsMap: Record<string, StoredWaveVote> = {};
     if (raw && typeof raw === 'object') {
       for (const [vid, val] of Object.entries(raw as Record<string, unknown>)) {
-        if (val === 'A' || val === 'B' || val === 'C') {
-          voterMap[vid] = val;
+        const parsed = parseStoredVote(val, waveIndex);
+        if (parsed) {
+          voterMap[vid] = parsed.choice;
+          voteDetailsMap[vid] = parsed;
         }
       }
     }
     const tally = computeTallyFromVoterMap(voterMap);
     onVotes({
       voterMap,
+      voteDetailsMap,
       ...tally,
     });
   });
 }
 
 /**
+ * Real-time listener for all 8 waves' votes in the session (used ONLY in `finished` phase
+ * to compute the exact final leaderboard across all 40+ players).
+ */
+export function subscribeAllSessionVotes(
+  sessionId: string,
+  onAllVotes: (allVotes: AllSessionVotesMap) => void
+): Unsubscribe {
+  const db = getBattleDatabase();
+  if (!db || !sessionId || sessionId === 'boot') {
+    onAllVotes({});
+    return () => {};
+  }
+
+  const votesRootRef = ref(db, getSessionVotesRootPath(sessionId));
+  return onValue(votesRootRef, (snap) => {
+    const raw = snap.val();
+    const allVotes: AllSessionVotesMap = {};
+    if (raw && typeof raw === 'object') {
+      for (let w = 0; w < TOTAL_WAVES; w++) {
+        const waveKey = `wave_${w}`;
+        const rawWave = (raw as Record<string, unknown>)[waveKey];
+        if (rawWave && typeof rawWave === 'object') {
+          const parsedWave: Record<string, StoredWaveVote> = {};
+          for (const [vid, val] of Object.entries(rawWave as Record<string, unknown>)) {
+            const parsed = parseStoredVote(val, w);
+            if (parsed) {
+              parsedWave[vid] = parsed;
+            }
+          }
+          allVotes[waveKey] = parsedWave;
+        }
+      }
+    }
+    onAllVotes(allVotes);
+  });
+}
+
+/**
  * Student isolated vote write:
  * Path: `sessions/{sessionId}/votes/wave_{waveIndex}/{voterId}`
- * Uses `runTransaction` to guarantee strictly ONE vote per student per question
- * with zero write contention across 40+ simultaneous students.
+ * Stores `{ choice, isCorrect, responseMs, votedAt }` via `runTransaction` to guarantee
+ * strictly ONE vote per student per question with zero write contention across 40+ students.
  */
 export async function submitStudentVote(params: {
   sessionId: string;
   waveIndex: number;
   voterId: string;
   choice: VoteOptionKey;
+  waveOpenedAt?: number | null;
 }): Promise<{ committed: boolean; savedChoice: VoteOptionKey | null }> {
   const db = getBattleDatabase();
   if (!db) throw new Error('Database not configured');
+
+  const now = Date.now();
+  const correctOpt = BATTLE_QUESTIONS[params.waveIndex]?.correctOption ?? 'A';
+  const responseMs =
+    typeof params.waveOpenedAt === 'number' && params.waveOpenedAt > 0
+      ? Math.max(0, Math.min(3_600_000, now - params.waveOpenedAt))
+      : 0;
+
+  const voteRecord: StoredWaveVote = {
+    choice: params.choice,
+    isCorrect: params.choice === correctOpt,
+    responseMs,
+    votedAt: now,
+  };
 
   const voteRef = ref(
     db,
@@ -497,13 +867,14 @@ export async function submitStudentVote(params: {
     if (existing !== null) {
       return; // Abort: student already voted on this wave
     }
-    return params.choice;
+    return voteRecord;
   });
 
-  const finalVal = tx.snapshot.val();
-  const savedChoice: VoteOptionKey | null =
-    finalVal === 'A' || finalVal === 'B' || finalVal === 'C' ? finalVal : null;
-  return { committed: tx.committed, savedChoice };
+  const parsedFinal = parseStoredVote(tx.snapshot.val(), params.waveIndex);
+  return {
+    committed: tx.committed,
+    savedChoice: parsedFinal ? parsedFinal.choice : null,
+  };
 }
 
 /**
@@ -514,6 +885,7 @@ export async function presenterStartBattle(pin: string): Promise<boolean> {
   const db = getBattleDatabase();
   if (!db) throw new Error('Database not configured');
 
+  const now = Date.now();
   const stateRef = ref(db, BATTLE_STATE_PATH);
   const tx = await runTransaction(stateRef, (raw) => {
     const current = normalizeBattleState(raw) ?? createInitialBattleState();
@@ -524,6 +896,7 @@ export async function presenterStartBattle(pin: string): Promise<boolean> {
       ...current,
       phase: 'voting' as BattlePhase,
       waveIndex: 0,
+      waveOpenedAt: now,
       knightHp: KNIGHT_MAX_HP,
       bookHp: BOOK_MAX_HP,
       knightWins: 0,
@@ -532,7 +905,7 @@ export async function presenterStartBattle(pin: string): Promise<boolean> {
       finalOutcome: 'ongoing' as BattleFinalOutcome,
       lastResolution: null,
       history: [],
-      updatedAt: Date.now(),
+      updatedAt: now,
     };
   });
   return tx.committed;
@@ -552,7 +925,6 @@ export async function presenterResolveWave(params: {
   const db = getBattleDatabase();
   if (!db) throw new Error('Database not configured');
 
-  // 1. Read authoritative snapshot of isolated student votes for this exact session & wave
   const waveVotesSnap = await get(
     ref(db, getWaveVotesCollectionPath(params.sessionId, params.waveIndex))
   );
@@ -560,17 +932,15 @@ export async function presenterResolveWave(params: {
   const voterMap: Record<string, VoteOptionKey> = {};
   if (rawVotes && typeof rawVotes === 'object') {
     for (const [vid, val] of Object.entries(rawVotes as Record<string, unknown>)) {
-      if (val === 'A' || val === 'B' || val === 'C') {
-        voterMap[vid] = val;
+      const parsed = parseStoredVote(val, params.waveIndex);
+      if (parsed) {
+        voterMap[vid] = parsed.choice;
       }
     }
   }
 
-  // 2. Atomically validate phase === 'voting' and wave not yet resolved, then write result
   const stateRef = ref(db, BATTLE_STATE_PATH);
   const tx = await runTransaction(stateRef, (raw) => {
-    // Firebase RTDB invokes the first speculative pass with `null` if not cached locally.
-    // Returning `null` (not `undefined`) forces RTDB to fetch authoritative server data and retry.
     if (raw === null) return null;
     const current = normalizeBattleState(raw);
     if (!current) return;
@@ -620,7 +990,7 @@ export async function presenterAdvanceWave(params: {
 
 /**
  * Presenter Action (PIN 5273): Full Clean Reset.
- * Generates a brand-new `sessionId`, removes ALL previous session vote trees,
+ * Generates a brand-new `sessionId`, removes ALL previous session players & votes,
  * resets HP to 100/100, wins to 0/0, waveIndex to 0, and phase to `lobby`.
  */
 export async function presenterResetBattle(pin: string): Promise<UnifiedBattleState> {
@@ -630,7 +1000,6 @@ export async function presenterResetBattle(pin: string): Promise<UnifiedBattleSt
 
   const freshState = createInitialBattleState(generateSessionId());
 
-  // Wipe previous sessions tree completely so zero residual votes remain
   await remove(ref(db, 'sessions'));
   await set(ref(db, BATTLE_STATE_PATH), freshState);
   return freshState;

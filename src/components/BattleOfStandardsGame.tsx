@@ -1,11 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Swords,
   Shield,
   RotateCcw,
   Trophy,
-  Skull,
-  Scale,
   Play,
   Users,
   Sparkles,
@@ -25,24 +23,41 @@ import {
 } from 'lucide-react';
 import { BATTLE_QUESTIONS, VoteOptionKey } from '../data/battleQuestions';
 import {
+  AllSessionVotesMap,
+  SessionPlayersSnapshot,
   UnifiedBattleState,
   WaveVotesSnapshot,
   PRESENTER_PIN,
   TOTAL_WAVES,
+  computeLeaderboard,
   createInitialBattleState,
   getOrCreatePersistentVoterId,
+  getSavedPlayerProfile,
   getSavedPresenterUnlocked,
   isRealtimeDbReady,
   presenterAdvanceWave,
   presenterResetBattle,
   presenterResolveWave,
   presenterStartBattle,
+  registerBattlePlayer,
   savePresenterUnlocked,
   submitStudentVote,
+  subscribeAllSessionVotes,
   subscribeBattleState,
   subscribeConnectionStatus,
+  subscribeSessionPlayers,
   subscribeWaveVotes,
 } from '../services/battleVoteService';
+import {
+  BattleAvatarId,
+  BattleAvatarSvg,
+  pickRandomAvatarId,
+} from './BattleAvatars';
+import {
+  FinishedLeaderboardPanel,
+  HostLobbyRoster,
+  PlayerRegistrationCard,
+} from './BattlePlayerPanels';
 import { BidiText } from './BidiText';
 
 interface BattleOfStandardsGameProps {
@@ -131,7 +146,6 @@ const PaleKnightSvg: React.FC<{
           </g>
         )}
 
-        {/* Separate Sword Layer */}
         <g className={state === 'attack' ? 'animate-sword-combo' : 'animate-sword-idle'}>
           {isLeading && (
             <g className="animate-sword-flame" opacity={0.6 + dominance * 0.4}>
@@ -182,7 +196,6 @@ const PaleKnightSvg: React.FC<{
           />
         </g>
 
-        {/* Void Body & Legs */}
         <path
           d="M 84 184 L 126 184 L 124 214 L 116 232 Q 112 238 109 230 L 106 214 L 102 214 L 99 230 Q 96 238 92 232 L 86 214 Z"
           fill="#05060A"
@@ -190,7 +203,6 @@ const PaleKnightSvg: React.FC<{
           strokeWidth="2"
         />
 
-        {/* Separate Cloak Layer */}
         <g className="animate-cloak-sway">
           <path
             d="M 96 142 C 74 150 64 182 64 218 L 72 223 L 77 215 L 84 224 L 91 214 L 104 198 Z"
@@ -214,7 +226,6 @@ const PaleKnightSvg: React.FC<{
           <path d="M 94 142 Q 105 147 116 142" fill="none" stroke="#0F172A" strokeWidth="3.5" strokeLinecap="round" />
         </g>
 
-        {/* Horned Pale Mask */}
         <g>
           <path
             d="
@@ -452,18 +463,22 @@ const BookMonsterSvg: React.FC<{
 };
 
 /**
- * Center Phase Emblem (Replaces old 10s timer — strictly presenter-controlled)
+ * Center Phase Emblem (Strictly presenter-controlled — zero countdown timer)
  */
 const PhaseStatusEmblem: React.FC<{
   phase: UnifiedBattleState['phase'];
   liveVoteCount: number;
-}> = ({ phase, liveVoteCount }) => {
+  joinedPlayersCount: number;
+}> = ({ phase, liveVoteCount, joinedPlayersCount }) => {
   return (
-    <div className="relative flex flex-col items-center justify-center min-w-[54px] sm:min-w-[68px] h-11 sm:h-13 rounded-xl bg-[#0d1018]/95 border border-[#2b314a] px-2 shadow-[0_0_16px_rgba(56,189,248,0.14)] shrink-0">
+    <div className="relative flex flex-col items-center justify-center min-w-[56px] sm:min-w-[70px] h-11 sm:h-13 rounded-xl bg-[#0d1018]/95 border border-[#2b314a] px-2 shadow-[0_0_16px_rgba(56,189,248,0.14)] shrink-0">
       {phase === 'lobby' && (
         <>
-          <Swords className="w-4 h-4 text-[#F59E0B]" />
-          <span className="text-[9px] font-black text-[#F59E0B] leading-tight">انتظار</span>
+          <div className="flex items-center gap-1 text-[#F59E0B] font-mono text-sm font-black tabular-nums leading-none">
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span>{joinedPlayersCount}</span>
+          </div>
+          <span className="text-[8.5px] font-bold text-[#94A3B8] leading-tight">منضمون</span>
         </>
       )}
       {phase === 'voting' && (
@@ -496,19 +511,37 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
   onOpenOverview,
 }) => {
   const [voterId] = useState<string>(() => getOrCreatePersistentVoterId());
+  const [savedLocalProfile, setSavedLocalProfile] = useState(() => getSavedPlayerProfile());
+  const [defaultAvatarId] = useState<BattleAvatarId>(
+    () => getSavedPlayerProfile()?.avatarId ?? pickRandomAvatarId()
+  );
+
   const [battle, setBattle] = useState<UnifiedBattleState>(() => createInitialBattleState('boot'));
   const [dbReady, setDbReady] = useState<boolean>(() => isRealtimeDbReady());
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isBooting, setIsBooting] = useState<boolean>(true);
 
-  // Live isolated wave votes from sessions/{sessionId}/votes/wave_{waveIndex}
+  // Real-time session players (`sessions/{sessionId}/players`)
+  const [sessionPlayers, setSessionPlayers] = useState<SessionPlayersSnapshot>({
+    playersMap: {},
+    playersList: [],
+  });
+  const [playersLoadedSessionId, setPlayersLoadedSessionId] = useState<string>('');
+  const [isRegistering, setIsRegistering] = useState<boolean>(false);
+  const [registrationError, setRegistrationError] = useState<string | null>(null);
+
+  // Live isolated wave votes (`sessions/{sessionId}/votes/wave_{waveIndex}`)
   const [liveVotes, setLiveVotes] = useState<WaveVotesSnapshot>({
     voterMap: {},
+    voteDetailsMap: {},
     counts: { A: 0, B: 0, C: 0 },
     totalVotes: 0,
     percentages: { A: 0, B: 0, C: 0 },
   });
+
+  // All 8 waves' votes (subscribed ONLY in `finished` phase for Leaderboard)
+  const [allSessionVotes, setAllSessionVotes] = useState<AllSessionVotesMap>({});
 
   // Optimistic student choice for current (sessionId + waveIndex)
   const [pendingVote, setPendingVote] = useState<{
@@ -578,11 +611,31 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     };
   }, []);
 
-  // 2. Subscribe to isolated wave votes path: sessions/{sessionId}/votes/wave_{waveIndex}
+  // 2. Subscribe to registered players in current session: `sessions/{sessionId}/players`
+  useEffect(() => {
+    if (!dbReady || !battle.sessionId || battle.sessionId === 'boot') {
+      setSessionPlayers({ playersMap: {}, playersList: [] });
+      setPlayersLoadedSessionId('');
+      return;
+    }
+
+    const activeSid = battle.sessionId;
+    const unsubPlayers = subscribeSessionPlayers(activeSid, (snap) => {
+      setSessionPlayers(snap);
+      setPlayersLoadedSessionId(activeSid);
+    });
+
+    return () => {
+      unsubPlayers();
+    };
+  }, [dbReady, battle.sessionId]);
+
+  // 3. Subscribe to isolated wave votes path: `sessions/{sessionId}/votes/wave_{waveIndex}`
   useEffect(() => {
     if (!dbReady || !battle.sessionId || battle.sessionId === 'boot') {
       setLiveVotes({
         voterMap: {},
+        voteDetailsMap: {},
         counts: { A: 0, B: 0, C: 0 },
         totalVotes: 0,
         percentages: { A: 0, B: 0, C: 0 },
@@ -599,7 +652,28 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     };
   }, [dbReady, battle.sessionId, battle.waveIndex]);
 
-  // 3. Clear optimistic pending vote & old popups whenever session or wave changes
+  // 4. Subscribe to ALL session votes ONLY in `finished` phase for Leaderboard ranking
+  useEffect(() => {
+    if (
+      !dbReady ||
+      battle.phase !== 'finished' ||
+      !battle.sessionId ||
+      battle.sessionId === 'boot'
+    ) {
+      setAllSessionVotes({});
+      return;
+    }
+
+    const unsubAllVotes = subscribeAllSessionVotes(battle.sessionId, (votesMap) => {
+      setAllSessionVotes(votesMap);
+    });
+
+    return () => {
+      unsubAllVotes();
+    };
+  }, [dbReady, battle.phase, battle.sessionId]);
+
+  // 5. Clear optimistic pending vote & old popups whenever session or wave changes
   const currentWaveKey = `${battle.sessionId}_${battle.waveIndex}`;
   useEffect(() => {
     setPendingVote(null);
@@ -610,7 +684,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     }
   }, [currentWaveKey, battle.phase]);
 
-  // 4. Fire synchronized combat animation ONCE per unique `attackEventId` (never replays on re-render)
+  // 6. Fire synchronized combat animation ONCE per unique `attackEventId`
   const latestAttackId =
     battle.phase === 'result' && battle.lastResolution
       ? battle.lastResolution.attackEventId
@@ -676,6 +750,42 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
       window.clearTimeout(fxCleanupTimer);
     };
   }, [latestAttackId, battle.lastResolution]);
+
+  // Compute deterministic leaderboard for finished phase (handles 40+ players in <1ms)
+  const leaderboard = useMemo(
+    () =>
+      battle.phase === 'finished'
+        ? computeLeaderboard(sessionPlayers.playersMap, allSessionVotes)
+        : [],
+    [battle.phase, sessionPlayers.playersMap, allSessionVotes]
+  );
+
+  // Player registration handler
+  const handleRegisterPlayer = async (name: string, avatarId: BattleAvatarId) => {
+    if (!battle.sessionId || battle.sessionId === 'boot' || isRegistering) return;
+    setIsRegistering(true);
+    setRegistrationError(null);
+    try {
+      const registered = await registerBattlePlayer({
+        sessionId: battle.sessionId,
+        voterId,
+        name,
+        avatarId,
+      });
+      setSavedLocalProfile({
+        voterId: registered.voterId,
+        name: registered.name,
+        avatarId: registered.avatarId,
+        lastSessionId: battle.sessionId,
+      });
+    } catch (err) {
+      setRegistrationError(
+        err instanceof Error ? err.message : 'تعذر تسجيل اللاعب، حاول مرة أخرى.'
+      );
+    } finally {
+      setIsRegistering(false);
+    }
+  };
 
   // Presenter PIN verification (5273)
   const handleVerifyPin = (e: React.FormEvent) => {
@@ -756,7 +866,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     }
   };
 
-  // Student Vote Action (isolated path + strictly one vote per wave)
+  // Student Vote Action (isolated path + strictly one vote per wave + responseMs)
   const savedVoteFromDb: VoteOptionKey | null = liveVotes.voterMap[voterId] ?? null;
   const lockedChoice: VoteOptionKey | null =
     savedVoteFromDb ?? (pendingVote?.key === currentWaveKey ? pendingVote.choice : null);
@@ -779,6 +889,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
         waveIndex: battle.waveIndex,
         voterId,
         choice,
+        waveOpenedAt: battle.waveOpenedAt,
       });
       if (res.savedChoice) {
         setPendingVote({ key: currentWaveKey, choice: res.savedChoice });
@@ -789,6 +900,23 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
       setIsSubmittingVote(false);
     }
   };
+
+  const registeredPlayer = sessionPlayers.playersMap[voterId] ?? null;
+  const isPlayersSnapshotReady =
+    battle.sessionId !== 'boot' && playersLoadedSessionId === battle.sessionId;
+  const needsRegistration =
+    !isBooting &&
+    !isPresenterUnlocked &&
+    battle.phase !== 'finished' &&
+    isPlayersSnapshotReady &&
+    registeredPlayer === null;
+
+  const isReturningPlayer = Boolean(
+    savedLocalProfile &&
+      savedLocalProfile.name.trim().length >= 2 &&
+      savedLocalProfile.lastSessionId &&
+      savedLocalProfile.lastSessionId !== battle.sessionId
+  );
 
   const currentQuestion = BATTLE_QUESTIONS[battle.waveIndex] || BATTLE_QUESTIONS[0];
   const isFinalWave = battle.waveIndex >= TOTAL_WAVES - 1;
@@ -830,17 +958,8 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
       ? 'السؤال الثامن الحاسم مفتوح الآن! اختر إجابتك قبل حسم المُقدّم.'
       : `التصويت مفتوح الآن — اختر إجابتك (المصوتون حتى الآن: ${liveVotes.totalVotes})`
     : battle.phase === 'finished'
-    ? 'انتهت جميع الأسئلة الثمانية — النتيجة النهائية ثابتة حتى إعادة التعيين من المُقدّم.'
+    ? 'انتهت جميع الأسئلة الثمانية — لوحة الترتيب النهائية ثابتة حتى إعادة التعيين من المُقدّم.'
     : 'ساحة معركة المعايير — 8 أسئلة تفاعلية بتحكم مباشر من المُقدّم';
-
-  const resolvedFinalOutcome =
-    battle.finalOutcome !== 'ongoing'
-      ? battle.finalOutcome
-      : battle.knightWins > 4
-      ? 'knight-win'
-      : battle.knightWins < 4
-      ? 'book-win'
-      : 'draw';
 
   const avgAccuracy =
     battle.history.length > 0
@@ -877,569 +996,674 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
       </div>
 
       {/* =================================================================
-          TOP SECTION (58% OF 100dvh): ARENA + HUD + HP BARS + CHARACTERS
+          MODE A: PLAYER REGISTRATION GATE (BEFORE ENTERING BATTLE)
          ================================================================= */}
-      <section
-        className={`relative z-10 h-[58%] min-h-0 w-full rounded-2xl bg-gradient-to-b from-[#111422]/90 via-[#0b0d15]/95 to-[#08090d] border border-[#252b44] px-2 sm:px-5 py-1.5 sm:py-2 shadow-[0_0_40px_rgba(0,0,0,0.85)] flex flex-col justify-between overflow-hidden ${
-          shaking ? 'animate-arena-shake border-[#F59E0B]' : ''
-        }`}
-      >
-        <div
-          className="pointer-events-none absolute inset-0 transition-opacity duration-500"
-          style={{
-            background:
-              knightDominance > 0
-                ? `radial-gradient(circle at 76% 58%, rgba(56,189,248,${
-                    0.16 + knightDominance * 0.2
-                  }), transparent 55%)`
-                : bookDominance > 0
-                ? `radial-gradient(circle at 24% 58%, rgba(239,68,68,${
-                    0.18 + bookDominance * 0.22
-                  }), transparent 58%)`
-                : 'radial-gradient(circle at 50% 62%, rgba(147,51,234,0.1), transparent 60%)',
-          }}
-        />
-
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 opacity-30"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, #313958 1px, transparent 1px), linear-gradient(to bottom, #313958 1px, transparent 1px)',
-            backgroundSize: '28px 14px',
-          }}
-        />
-
-        {/* ROW 1: NAVIGATION + REALTIME SYNC + PRESENTER LOCK/RESET */}
-        <div className="relative z-20 flex items-center justify-between gap-1 text-[10px] sm:text-xs shrink-0 min-w-0">
-          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
-            {onExitBattle && (
-              <button
-                type="button"
-                onClick={onExitBattle}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#15192b] hover:bg-[#1e243d] border border-[#2d3554] text-[#E2E8F0] font-bold cursor-pointer transition-colors shrink-0"
-                title="العودة إلى العرض الأكاديمي"
-              >
-                <ArrowRight className="w-3 h-3 text-[#38BDF8] shrink-0" />
-                <span className="hidden xs:inline sm:inline truncate">العرض</span>
-              </button>
-            )}
-            {onOpenOverview && (
-              <button
-                type="button"
-                onClick={onOpenOverview}
-                className="hidden sm:inline-flex items-center justify-center p-1 rounded-lg bg-[#15192b] hover:bg-[#1e243d] border border-[#2d3554] text-[#C084FC] cursor-pointer"
-                title="فهرس الشرائح (G)"
-              >
-                <Grid className="w-3.5 h-3.5" />
-              </button>
-            )}
-            <span
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border font-bold shrink-0 ${
-                isConnected
-                  ? 'bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]'
-                  : 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]'
-              }`}
-              title={isConnected ? 'متصل بـ Firebase Realtime Database لحظياً' : 'جاري المزامنة...'}
-            >
-              {isConnected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-              <span className="hidden md:inline">
-                {isConnected ? 'مزامنة لحظية' : 'جاري الاتصال'}
-              </span>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {isPresenterUnlocked ? (
-              <>
+      {needsRegistration ? (
+        <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col gap-1.5">
+          {/* Compact Top Bar */}
+          <div className="flex items-center justify-between gap-2 text-[10px] sm:text-xs shrink-0 px-1">
+            <div className="flex items-center gap-1.5">
+              {onExitBattle && (
                 <button
                   type="button"
-                  disabled={isActionBusy}
-                  onClick={() => setResetConfirmOpen(true)}
-                  title="إعادة تعيين اللعبة من الصفر (Reset)"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#2a1220] hover:bg-[#3f182d] border border-[#EF4444]/50 text-[#FCA5A5] font-bold cursor-pointer disabled:opacity-50"
+                  onClick={onExitBattle}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#15192b] hover:bg-[#1e243d] border border-[#2d3554] text-[#E2E8F0] font-bold cursor-pointer"
                 >
-                  <RotateCcw className="w-3 h-3 shrink-0" />
-                  <span>Reset</span>
+                  <ArrowRight className="w-3 h-3 text-[#38BDF8]" />
+                  <span>العرض</span>
                 </button>
+              )}
+              <span
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border font-bold ${
+                  isConnected
+                    ? 'bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]'
+                    : 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]'
+                }`}
+              >
+                {isConnected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+                <span>{isConnected ? 'مزامنة لحظية' : 'جاري الاتصال'}</span>
+              </span>
+            </div>
+            <span className="text-[11px] font-black text-[#F59E0B]">معركة المعايير</span>
+          </div>
+
+          <PlayerRegistrationCard
+            initialName={savedLocalProfile?.name ?? ''}
+            initialAvatarId={savedLocalProfile?.avatarId ?? defaultAvatarId}
+            isReturningPlayer={isReturningPlayer}
+            joinedCount={sessionPlayers.playersList.length}
+            isConnected={isConnected}
+            isSubmitting={isRegistering}
+            errorText={registrationError || syncError}
+            onSubmitJoin={handleRegisterPlayer}
+            onOpenPresenterPin={() => {
+              setPinModalOpen(true);
+              setPinError('');
+            }}
+          />
+        </div>
+      ) : battle.phase === 'finished' ? (
+        /* =================================================================
+           MODE B: FINISHED SCREEN — VICTORY + TOP 3 PODIUM + 40+ LEADERBOARD
+           ================================================================= */
+        <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col gap-1.5 overflow-hidden">
+          {/* Compact Top Navigation & Controls */}
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-xs shrink-0 px-0.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              {onExitBattle && (
+                <button
+                  type="button"
+                  onClick={onExitBattle}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#15192b] hover:bg-[#1e243d] border border-[#2d3554] text-[#E2E8F0] font-bold cursor-pointer shrink-0"
+                >
+                  <ArrowRight className="w-3 h-3 text-[#38BDF8]" />
+                  <span>العرض</span>
+                </button>
+              )}
+              {onOpenOverview && (
+                <button
+                  type="button"
+                  onClick={onOpenOverview}
+                  className="hidden sm:inline-flex items-center justify-center p-1 rounded-lg bg-[#15192b] hover:bg-[#1e243d] border border-[#2d3554] text-[#C084FC] cursor-pointer"
+                  title="فهرس الشرائح (G)"
+                >
+                  <Grid className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <span
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border font-bold shrink-0 ${
+                  isConnected
+                    ? 'bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]'
+                    : 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]'
+                }`}
+              >
+                {isConnected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+                <span className="hidden sm:inline">{isConnected ? 'مزامنة لحظية' : 'جاري الاتصال'}</span>
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {isPresenterUnlocked ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={isActionBusy}
+                    onClick={() => setResetConfirmOpen(true)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#2a1220] hover:bg-[#3f182d] border border-[#EF4444]/50 text-[#FCA5A5] font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsPresenterUnlocked(false);
+                      savePresenterUnlocked(false);
+                    }}
+                    className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-[#15192b] border border-[#10B981]/50 text-[#10B981] font-bold cursor-pointer"
+                  >
+                    <Unlock className="w-3 h-3" />
+                    <span className="hidden sm:inline">المُقدّم</span>
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
                   onClick={() => {
-                    setIsPresenterUnlocked(false);
-                    savePresenterUnlocked(false);
+                    setPinModalOpen(true);
+                    setPinError('');
                   }}
-                  title="قفل وضع المُقدّم"
-                  className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-[#15192b] border border-[#10B981]/50 text-[#10B981] font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#15192b] hover:bg-[#1e243d] border border-[#F59E0B]/50 text-[#F59E0B] font-bold cursor-pointer"
                 >
-                  <Unlock className="w-3 h-3" />
-                  <span className="hidden sm:inline">المُقدّم</span>
+                  <Lock className="w-3 h-3" />
+                  <span>دخول المُقدّم</span>
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setPinModalOpen(true);
-                  setPinError('');
-                }}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#15192b] hover:bg-[#1e243d] border border-[#F59E0B]/50 text-[#F59E0B] font-bold cursor-pointer transition-colors"
-              >
-                <Lock className="w-3 h-3 shrink-0" />
-                <span>دخول المُقدّم</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* ROW 2: ALWAYS-VISIBLE GLOBAL HUD (QUESTION PROGRESS + CUMULATIVE SCOREBOARD) */}
-        <div className="relative z-20 flex flex-wrap items-center justify-between gap-1.5 bg-[#121626]/90 border border-[#272f4d] rounded-xl px-2.5 py-1 mt-1 shrink-0 text-[10.5px] sm:text-xs font-bold">
-          <div className="flex items-center gap-1.5 text-[#F8FAFC]">
-            <span className="w-2 h-2 rounded-full bg-[#F59E0B] shrink-0" />
-            <span className="tabular-nums">
-              السؤال <strong className="text-[#F59E0B] font-mono">{displayQuestionNumber}</strong> من{' '}
-              <strong className="font-mono">{TOTAL_WAVES}</strong> • المتبقي:{' '}
-              <strong className="text-[#38BDF8] font-mono">{remainingQuestions}</strong>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 font-black tabular-nums">
-            <span className="text-[#38BDF8]">
-              فوز الفارس: <strong className="font-mono text-[#FFFFFF]">{battle.knightWins}</strong>
-            </span>
-            <span className="text-[#475569]">|</span>
-            <span className="text-[#C084FC]">
-              فوز الكتاب: <strong className="font-mono text-[#FFFFFF]">{battle.bookWins}</strong>
-            </span>
-          </div>
-        </div>
-
-        {/* ROW 3: MOBILE-SAFE HP BARS + CENTER PHASE EMBLEM */}
-        <div className="relative z-20 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4 w-full mt-1 shrink-0">
-          {/* Knight HP (Right in RTL) */}
-          <div className="min-w-0 w-full space-y-0.5">
-            <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-black min-w-0">
-              <span className="flex items-center gap-1 text-[#7DD3FC] truncate min-w-0">
-                <Shield className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
-                <span className="truncate">الفارس</span>
-                {knightDominance > 0 && <Zap className="w-3 h-3 text-[#38BDF8] shrink-0 animate-pulse" />}
-              </span>
-              <span dir="ltr" className="font-mono text-[#FFFFFF] shrink-0 tabular-nums">
-                {battle.knightHp} HP
-              </span>
-            </div>
-            <div className="w-full h-2.5 sm:h-3 bg-[#15192b] rounded-full overflow-hidden border border-[#2b3454] p-0.5 shadow-inner">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  battle.knightHp > 50
-                    ? 'bg-gradient-to-l from-[#38BDF8] to-[#10B981] shadow-[0_0_8px_#38BDF8]'
-                    : battle.knightHp > 25
-                    ? 'bg-[#F59E0B]'
-                    : 'bg-[#EF4444]'
-                }`}
-                style={{ width: `${battle.knightHp}%` }}
-              />
-            </div>
-          </div>
-
-          <PhaseStatusEmblem phase={battle.phase} liveVoteCount={liveVotes.totalVotes} />
-
-          {/* Book Monster HP (Left in RTL) */}
-          <div className="min-w-0 w-full space-y-0.5">
-            <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-black min-w-0">
-              <span className="flex items-center gap-1 text-[#D8B4FE] truncate min-w-0">
-                <span className="sm:hidden truncate">وحش الكتاب</span>
-                <span className="hidden sm:inline truncate">{currentQuestion.zombieName}</span>
-                {bookDominance > 0 && <Flame className="w-3 h-3 text-[#EF4444] shrink-0 animate-pulse" />}
-              </span>
-              <span dir="ltr" className="font-mono text-[#FFFFFF] shrink-0 tabular-nums">
-                {battle.bookHp} HP
-              </span>
-            </div>
-            <div className="w-full h-2.5 sm:h-3 bg-[#15192b] rounded-full overflow-hidden border border-[#3d2552] p-0.5 shadow-inner">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#EF4444] to-[#A855F7] shadow-[0_0_8px_#EF4444] transition-all duration-500"
-                style={{ width: `${battle.bookHp}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* ROW 4: CHARACTERS STAGE */}
-        <div className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-between px-1 sm:px-8 lg:px-20 overflow-hidden">
-          {/* Pale-Masked Knight (Right in RTL) */}
-          <div className="relative w-[47%] max-w-[250px] h-full flex items-center justify-center">
-            {knightDamagePopup && (
-              <div
-                key={knightDamagePopup.key}
-                dir="ltr"
-                className="absolute top-1 left-1/2 z-30 pointer-events-none font-mono text-xl sm:text-3xl font-black text-[#EF4444] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
-              >
-                {knightDamagePopup.label}
-              </div>
-            )}
-
-            {showBookWave !== null && (
-              <svg
-                key={showBookWave}
-                viewBox="0 0 140 140"
-                className="absolute inset-0 m-auto w-32 h-32 sm:w-48 sm:h-48 z-30 pointer-events-none animate-dark-wave"
-              >
-                <circle cx="70" cy="70" r="46" fill="none" stroke="#EF4444" strokeWidth="7" strokeDasharray="16 10" />
-                <circle cx="70" cy="70" r="28" fill="rgba(168,85,247,0.35)" stroke="#A855F7" strokeWidth="5" />
-                <path d="M 24 40 Q 70 70 24 100" fill="none" stroke="#EF4444" strokeWidth="6" strokeLinecap="round" />
-                <path d="M 116 40 Q 70 70 116 100" fill="none" stroke="#C084FC" strokeWidth="6" strokeLinecap="round" />
-              </svg>
-            )}
-
-            <PaleKnightSvg
-              state={battle.knightHp === 0 ? 'defeated' : knightAnim}
-              dominance={knightDominance}
-            />
-          </div>
-
-          {/* Book Monster (Left in RTL) */}
-          <div className="relative w-[47%] max-w-[250px] h-full flex items-center justify-center">
-            {bookDamagePopup && (
-              <div
-                key={bookDamagePopup.key}
-                dir="ltr"
-                className="absolute top-1 left-1/2 z-30 pointer-events-none font-mono text-xl sm:text-3xl font-black text-[#38BDF8] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
-              >
-                {bookDamagePopup.label}
-              </div>
-            )}
-
-            {showKnightSlash !== null && (
-              <>
-                <svg
-                  key={`${showKnightSlash}-1`}
-                  viewBox="0 0 140 140"
-                  className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-slash-one"
-                  style={{ filter: 'drop-shadow(0 0 14px #38BDF8)' }}
-                >
-                  <path d="M 16 112 Q 66 30 128 18" stroke="#FFFFFF" strokeWidth="10" fill="none" strokeLinecap="round" />
-                  <path d="M 24 120 Q 76 44 130 30" stroke="#38BDF8" strokeWidth="6" fill="none" strokeLinecap="round" />
-                </svg>
-                <svg
-                  key={`${showKnightSlash}-2`}
-                  viewBox="0 0 140 140"
-                  className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-slash-two"
-                  style={{ filter: 'drop-shadow(0 0 14px #E0F2FE)' }}
-                >
-                  <path d="M 18 24 Q 72 62 126 116" stroke="#E0F2FE" strokeWidth="9" fill="none" strokeLinecap="round" />
-                  <path d="M 12 38 Q 66 76 118 124" stroke="#10B981" strokeWidth="5" fill="none" strokeLinecap="round" />
-                </svg>
-              </>
-            )}
-
-            <BookMonsterSvg
-              tag={currentQuestion.zombieTag}
-              state={battle.bookHp === 0 ? 'defeated' : bookAnim}
-              dominance={bookDominance}
-              hitBurstKey={bookHitBurstKey}
-            />
-          </div>
-        </div>
-
-        {/* ROW 5: ARENA COMBAT NARRATION STRIP */}
-        <div className="relative z-20 mx-auto max-w-3xl w-full rounded-lg bg-[#131727]/90 border border-[#2a3150] px-2.5 py-1 text-center backdrop-blur-sm shrink-0 truncate">
-          <span className="text-[11px] sm:text-xs font-bold text-[#E2E8F0]">
-            <BidiText text={syncError ? `⚠️ ${syncError}` : combatBannerText} />
-          </span>
-        </div>
-      </section>
-
-      {/* =================================================================
-          BOTTOM SECTION (42% OF 100dvh): QUESTION + VOTING + PRESENTER BAR
-         ================================================================= */}
-      <section className="relative z-10 h-[42%] min-h-0 w-full rounded-2xl bg-[#0e111b]/95 border border-[#252b44] p-2 sm:p-3 shadow-[0_-4px_24px_rgba(0,0,0,0.6)] flex flex-col justify-between gap-1.5 overflow-hidden">
-        {isBooting ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center">
-            <Wifi className="w-6 h-6 text-[#38BDF8] animate-pulse" />
-            <p className="text-xs sm:text-sm font-bold text-[#CBD5E1]">
-              جاري الاتصال بقاعدة البيانات اللحظية ومزامنة ساحة المعركة...
-            </p>
-          </div>
-        ) : battle.phase === 'lobby' ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 px-2">
-            {isPresenterUnlocked ? (
-              <>
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-black text-[#10B981] bg-[#10B981]/10 px-3 py-0.5 rounded-full border border-[#10B981]/40">
-                  <Unlock className="w-3.5 h-3.5" />
-                  <span>لوحة تحكم المُقدّم مفعّلة — جاهز لبدء المعركة</span>
-                </div>
-                <p className="text-xs text-[#CBD5E1] max-w-lg">
-                  8 أسئلة متزامنة لحظياً عبر Firebase Realtime Database بدون عداد وقت؛ أنت من يفتح السؤال ويحسم التصويت وينتقل للسؤال التالي.
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-2 w-full max-w-lg">
-                  <button
-                    type="button"
-                    disabled={isActionBusy || !isConnected}
-                    onClick={handleStartBattle}
-                    className="flex-1 min-w-[210px] py-2.5 px-5 rounded-xl bg-gradient-to-l from-[#10B981] to-[#38BDF8] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 text-[#08090d] text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(56,189,248,0.35)] cursor-pointer min-h-[44px]"
-                  >
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>ابدأ المعركة (السؤال 1)</span>
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="w-9 h-9 rounded-xl bg-[#15192b] border border-[#38BDF8]/40 flex items-center justify-center shadow-[0_0_16px_rgba(56,189,248,0.2)]">
-                  <Swords className="w-5 h-5 text-[#38BDF8] animate-pulse" />
-                </div>
-                <h2 className="text-sm sm:text-base font-black text-[#FFFFFF]">
-                  بانتظار بدء المعركة من المُقدّم...
-                </h2>
-                <p className="text-[11px] sm:text-xs text-[#94A3B8] max-w-md">
-                  أبقِ هذه الشاشة مفتوحة على هاتفك؛ سيظهر السؤال الأول فوراً بمجرد ضغط المُقدّم على بدء المعركة!
-                </p>
-              </>
-            )}
-          </div>
-        ) : battle.phase === 'finished' ? (
-          <div className="flex-1 flex flex-col justify-between gap-1.5 text-center animate-fadeIn">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {resolvedFinalOutcome === 'knight-win' ? (
-                <Trophy className="w-5 h-5 text-[#F59E0B] shrink-0" />
-              ) : resolvedFinalOutcome === 'draw' ? (
-                <Scale className="w-5 h-5 text-[#38BDF8] shrink-0" />
-              ) : (
-                <Skull className="w-5 h-5 text-[#EF4444] shrink-0" />
               )}
-              <h2 className="text-sm sm:text-lg font-black text-[#FFFFFF]">
-                {resolvedFinalOutcome === 'knight-win'
-                  ? 'انتصار الفارس! تم القضاء على وحش الكتاب!'
-                  : resolvedFinalOutcome === 'draw'
-                  ? 'تعادل ملحمي! (4 فوز للفارس مقابل 4 للكتاب)'
-                  : 'فوز وحش الكتاب! هزيمة الفارس أمام الفوضى!'}
-              </h2>
             </div>
-
-            <div className="grid grid-cols-3 gap-1.5">
-              <div className="rounded-lg bg-[#141828] border border-[#252b44] p-1.5">
-                <div className="text-base sm:text-lg font-mono font-black text-[#10B981]">
-                  {battle.knightWins} / {TOTAL_WAVES}
-                </div>
-                <div className="text-[10px] text-[#94A3B8]">فوز الفارس</div>
-              </div>
-              <div className="rounded-lg bg-[#141828] border border-[#252b44] p-1.5">
-                <div className="text-base sm:text-lg font-mono font-black text-[#EF4444]">
-                  {battle.bookWins} / {TOTAL_WAVES}
-                </div>
-                <div className="text-[10px] text-[#94A3B8]">فوز الكتاب</div>
-              </div>
-              <div className="rounded-lg bg-[#141828] border border-[#252b44] p-1.5">
-                <div className="text-base sm:text-lg font-mono font-black text-[#38BDF8]">
-                  {avgAccuracy}%
-                </div>
-                <div className="text-[10px] text-[#94A3B8]">متوسط الدقة</div>
-              </div>
-            </div>
-
-            {isPresenterUnlocked ? (
-              <button
-                type="button"
-                disabled={isActionBusy}
-                onClick={() => setResetConfirmOpen(true)}
-                className="w-full py-2 px-4 rounded-xl bg-gradient-to-l from-[#EF4444] to-[#A855F7] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 text-[#FFFFFF] text-xs sm:text-sm font-black flex items-center justify-center gap-2 cursor-pointer min-h-[40px]"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>إعادة تعيين اللعبة من الصفر (Reset)</span>
-              </button>
-            ) : (
-              <p className="text-[11px] text-[#94A3B8]">
-                الصحة النهائية: الفارس {battle.knightHp} HP مقابل الكتاب {battle.bookHp} HP — النتيجة النهائية محفوظة حتى إعادة التعيين من المُقدّم.
-              </p>
-            )}
           </div>
-        ) : (
-          /* ACTIVE WAVE (`voting` OR `result`) */
-          <>
-            <div className="shrink-0">
-              <h2
-                className="font-black text-[#F8FAFC] leading-snug line-clamp-2"
-                style={{ fontSize: 'clamp(11.5px, 2.8vw, 15px)' }}
-              >
-                <span className="text-[#38BDF8] font-mono ml-1">
-                  {isFinalWave ? 'س8 (الحاسمة):' : `س${currentQuestion.id}:`}
-                </span>
-                <BidiText text={currentQuestion.question} />
-              </h2>
-            </div>
 
-            <div className="flex-1 min-h-0 grid grid-rows-3 gap-1 sm:gap-1.5">
-              {(['A', 'B', 'C'] as VoteOptionKey[]).map((key) => {
-                const isSelected = lockedChoice === key;
-                const isResult = battle.phase === 'result';
-                const isCorrect = key === currentQuestion.correctOption;
-                const pct = displayedPercentages[key];
-                const optionCount = activeResolution ? activeResolution.counts[key] : 0;
+          <FinishedLeaderboardPanel
+            battle={battle}
+            leaderboard={leaderboard}
+            currentVoterId={voterId}
+            isPresenterUnlocked={isPresenterUnlocked}
+            isActionBusy={isActionBusy}
+            avgAccuracy={avgAccuracy}
+            onRequestReset={() => setResetConfirmOpen(true)}
+          />
+        </div>
+      ) : (
+        /* =================================================================
+           MODE C: ACTIVE BATTLE ARENA (`lobby` | `voting` | `result`)
+           ================================================================= */
+        <>
+          {/* TOP SECTION (56% OF 100dvh): ARENA + HUD + HP BARS + CHARACTERS */}
+          <section
+            className={`relative z-10 h-[56%] min-h-0 w-full rounded-2xl bg-gradient-to-b from-[#111422]/90 via-[#0b0d15]/95 to-[#08090d] border border-[#252b44] px-2 sm:px-5 py-1.5 sm:py-2 shadow-[0_0_40px_rgba(0,0,0,0.85)] flex flex-col justify-between overflow-hidden ${
+              shaking ? 'animate-arena-shake border-[#F59E0B]' : ''
+            }`}
+          >
+            <div
+              className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+              style={{
+                background:
+                  knightDominance > 0
+                    ? `radial-gradient(circle at 76% 58%, rgba(56,189,248,${
+                        0.16 + knightDominance * 0.2
+                      }), transparent 55%)`
+                    : bookDominance > 0
+                    ? `radial-gradient(circle at 24% 58%, rgba(239,68,68,${
+                        0.18 + bookDominance * 0.22
+                      }), transparent 58%)`
+                    : 'radial-gradient(circle at 50% 62%, rgba(147,51,234,0.1), transparent 60%)',
+              }}
+            />
 
-                const accentColor = isResult
-                  ? isCorrect
-                    ? '#10B981'
-                    : '#475569'
-                  : key === 'A'
-                  ? '#38BDF8'
-                  : key === 'B'
-                  ? '#10B981'
-                  : '#C084FC';
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 opacity-30"
+              style={{
+                backgroundImage:
+                  'linear-gradient(to right, #313958 1px, transparent 1px), linear-gradient(to bottom, #313958 1px, transparent 1px)',
+                backgroundSize: '28px 14px',
+              }}
+            />
 
-                const buttonStyle = isResult
-                  ? isCorrect
-                    ? 'bg-[#121a24] border-[#10B981] shadow-[0_0_12px_rgba(16,185,129,0.28)]'
-                    : isSelected
-                    ? 'bg-[#1a1218] border-[#EF4444]/80 opacity-85'
-                    : 'bg-[#121522]/70 border-[#252b44] opacity-60'
-                  : isSelected
-                  ? 'bg-[#131e30] border-[#38BDF8] shadow-[0_0_14px_rgba(56,189,248,0.3)]'
-                  : 'bg-[#141828] border-[#262d47] hover:border-[#475569] active:scale-[0.99]';
-
-                return (
+            {/* ROW 1: NAVIGATION + REALTIME SYNC + PLAYER CHIP / PRESENTER CONTROLS */}
+            <div className="relative z-20 flex items-center justify-between gap-1 text-[10px] sm:text-xs shrink-0 min-w-0">
+              <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+                {onExitBattle && (
                   <button
-                    key={key}
                     type="button"
-                    disabled={isResult || lockedChoice !== null || isSubmittingVote}
-                    onClick={() => handleVoteOption(key)}
-                    className={`w-full h-full min-h-[34px] text-right rounded-xl px-2.5 py-1 border transition-all relative overflow-hidden flex items-center justify-between gap-2 ${buttonStyle} ${
-                      !isResult && lockedChoice === null ? 'cursor-pointer' : 'cursor-default'
-                    }`}
+                    onClick={onExitBattle}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#15192b] hover:bg-[#1e243d] border border-[#2d3554] text-[#E2E8F0] font-bold cursor-pointer transition-colors shrink-0"
+                    title="العودة إلى العرض الأكاديمي"
                   >
-                    {isResult && (
-                      <div
-                        className="absolute inset-y-0 right-0 opacity-25 transition-all duration-500 pointer-events-none"
-                        style={{ width: `${pct}%`, backgroundColor: accentColor }}
-                      />
-                    )}
-
-                    <div className="relative z-10 flex items-center gap-2 min-w-0 flex-1">
-                      <span
-                        className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg font-mono text-xs sm:text-sm font-black flex items-center justify-center shrink-0 border"
-                        style={{
-                          backgroundColor:
-                            (isResult && isCorrect) || (!isResult && isSelected)
-                              ? accentColor
-                              : '#0b0e18',
-                          color:
-                            (isResult && isCorrect) || (!isResult && isSelected)
-                              ? '#08090d'
-                              : accentColor,
-                          borderColor: accentColor,
-                        }}
-                      >
-                        {key}
-                      </span>
-                      <span
-                        className="font-bold text-[#F8FAFC] leading-tight line-clamp-1 sm:line-clamp-2"
-                        style={{ fontSize: 'clamp(11px, 2.6vw, 14px)' }}
-                      >
-                        <BidiText text={currentQuestion.options[key]} />
-                      </span>
-                    </div>
-
-                    <div className="relative z-10 flex items-center gap-1.5 shrink-0">
-                      {!isResult && isSelected && (
-                        <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0" />
-                      )}
-                      {isResult && isCorrect && (
-                        <span className="text-[9px] sm:text-[10px] font-black px-1.5 py-0.5 rounded bg-[#10B981] text-[#08090d]">
-                          الصحيح
-                        </span>
-                      )}
-                      {isResult && (
-                        <span
-                          dir="ltr"
-                          className="font-mono text-[11px] sm:text-xs font-black text-[#FFFFFF] tabular-nums whitespace-nowrap"
-                        >
-                          {pct}% ({optionCount})
-                        </span>
-                      )}
-                    </div>
+                    <ArrowRight className="w-3 h-3 text-[#38BDF8] shrink-0" />
+                    <span className="hidden xs:inline sm:inline truncate">العرض</span>
                   </button>
-                );
-              })}
+                )}
+                {onOpenOverview && (
+                  <button
+                    type="button"
+                    onClick={onOpenOverview}
+                    className="hidden sm:inline-flex items-center justify-center p-1 rounded-lg bg-[#15192b] hover:bg-[#1e243d] border border-[#2d3554] text-[#C084FC] cursor-pointer"
+                    title="فهرس الشرائح (G)"
+                  >
+                    <Grid className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <span
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border font-bold shrink-0 ${
+                    isConnected
+                      ? 'bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]'
+                      : 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]'
+                  }`}
+                >
+                  {isConnected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+                  <span className="hidden md:inline">
+                    {isConnected ? 'مزامنة لحظية' : 'جاري الاتصال'}
+                  </span>
+                </span>
+                {registeredPlayer && !isPresenterUnlocked && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#151b30] border border-[#38BDF8]/40 text-[#E0F2FE] font-bold min-w-0 max-w-[130px] sm:max-w-[170px]">
+                    <BattleAvatarSvg avatarId={registeredPlayer.avatarId} className="w-4 h-4" />
+                    <span className="truncate">{registeredPlayer.name}</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                {isPresenterUnlocked ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={isActionBusy}
+                      onClick={() => setResetConfirmOpen(true)}
+                      title="إعادة تعيين اللعبة من الصفر (Reset)"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#2a1220] hover:bg-[#3f182d] border border-[#EF4444]/50 text-[#FCA5A5] font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      <RotateCcw className="w-3 h-3 shrink-0" />
+                      <span>Reset</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsPresenterUnlocked(false);
+                        savePresenterUnlocked(false);
+                      }}
+                      title="قفل وضع المُقدّم"
+                      className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-[#15192b] border border-[#10B981]/50 text-[#10B981] font-bold cursor-pointer"
+                    >
+                      <Unlock className="w-3 h-3" />
+                      <span className="hidden sm:inline">المُقدّم</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPinModalOpen(true);
+                      setPinError('');
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#15192b] hover:bg-[#1e243d] border border-[#F59E0B]/50 text-[#F59E0B] font-bold cursor-pointer transition-colors"
+                  >
+                    <Lock className="w-3 h-3 shrink-0" />
+                    <span>دخول المُقدّم</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            {/* FOOTER STRIP: PRESENTER PRIMARY ACTION OR STUDENT STATUS */}
-            <div className="shrink-0 flex items-center justify-between gap-2 pt-0.5 min-h-[34px]">
-              {isPresenterUnlocked ? (
-                <div className="flex items-center justify-between gap-2 w-full">
-                  <div className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-[#94A3B8] truncate min-w-0">
-                    {battle.phase === 'voting' ? (
-                      <>
-                        <Users className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
-                        <span>
-                          عدد المصوتين: <strong className="text-[#FFFFFF] font-mono">{liveVotes.totalVotes}</strong>
+            {/* ROW 2: ALWAYS-VISIBLE GLOBAL HUD */}
+            <div className="relative z-20 flex flex-wrap items-center justify-between gap-1.5 bg-[#121626]/90 border border-[#272f4d] rounded-xl px-2.5 py-1 mt-1 shrink-0 text-[10.5px] sm:text-xs font-bold">
+              <div className="flex items-center gap-1.5 text-[#F8FAFC]">
+                <span className="w-2 h-2 rounded-full bg-[#F59E0B] shrink-0" />
+                <span className="tabular-nums">
+                  السؤال <strong className="text-[#F59E0B] font-mono">{displayQuestionNumber}</strong> من{' '}
+                  <strong className="font-mono">{TOTAL_WAVES}</strong> • المتبقي:{' '}
+                  <strong className="text-[#38BDF8] font-mono">{remainingQuestions}</strong>
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 font-black tabular-nums">
+                <span className="text-[#38BDF8]">
+                  فوز الفارس: <strong className="font-mono text-[#FFFFFF]">{battle.knightWins}</strong>
+                </span>
+                <span className="text-[#475569]">|</span>
+                <span className="text-[#C084FC]">
+                  فوز الكتاب: <strong className="font-mono text-[#FFFFFF]">{battle.bookWins}</strong>
+                </span>
+              </div>
+            </div>
+
+            {/* ROW 3: MOBILE-SAFE HP BARS + CENTER PHASE EMBLEM */}
+            <div className="relative z-20 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4 w-full mt-1 shrink-0">
+              <div className="min-w-0 w-full space-y-0.5">
+                <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-black min-w-0">
+                  <span className="flex items-center gap-1 text-[#7DD3FC] truncate min-w-0">
+                    <Shield className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                    <span className="truncate">الفارس</span>
+                    {knightDominance > 0 && <Zap className="w-3 h-3 text-[#38BDF8] shrink-0 animate-pulse" />}
+                  </span>
+                  <span dir="ltr" className="font-mono text-[#FFFFFF] shrink-0 tabular-nums">
+                    {battle.knightHp} HP
+                  </span>
+                </div>
+                <div className="w-full h-2.5 sm:h-3 bg-[#15192b] rounded-full overflow-hidden border border-[#2b3454] p-0.5 shadow-inner">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      battle.knightHp > 50
+                        ? 'bg-gradient-to-l from-[#38BDF8] to-[#10B981] shadow-[0_0_8px_#38BDF8]'
+                        : battle.knightHp > 25
+                        ? 'bg-[#F59E0B]'
+                        : 'bg-[#EF4444]'
+                    }`}
+                    style={{ width: `${battle.knightHp}%` }}
+                  />
+                </div>
+              </div>
+
+              <PhaseStatusEmblem
+                phase={battle.phase}
+                liveVoteCount={liveVotes.totalVotes}
+                joinedPlayersCount={sessionPlayers.playersList.length}
+              />
+
+              <div className="min-w-0 w-full space-y-0.5">
+                <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-black min-w-0">
+                  <span className="flex items-center gap-1 text-[#D8B4FE] truncate min-w-0">
+                    <span className="sm:hidden truncate">وحش الكتاب</span>
+                    <span className="hidden sm:inline truncate">{currentQuestion.zombieName}</span>
+                    {bookDominance > 0 && <Flame className="w-3 h-3 text-[#EF4444] shrink-0 animate-pulse" />}
+                  </span>
+                  <span dir="ltr" className="font-mono text-[#FFFFFF] shrink-0 tabular-nums">
+                    {battle.bookHp} HP
+                  </span>
+                </div>
+                <div className="w-full h-2.5 sm:h-3 bg-[#15192b] rounded-full overflow-hidden border border-[#3d2552] p-0.5 shadow-inner">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#EF4444] to-[#A855F7] shadow-[0_0_8px_#EF4444] transition-all duration-500"
+                    style={{ width: `${battle.bookHp}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* ROW 4: CHARACTERS STAGE */}
+            <div className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-between px-1 sm:px-8 lg:px-20 overflow-hidden">
+              <div className="relative w-[47%] max-w-[240px] h-full flex items-center justify-center">
+                {knightDamagePopup && (
+                  <div
+                    key={knightDamagePopup.key}
+                    dir="ltr"
+                    className="absolute top-1 left-1/2 z-30 pointer-events-none font-mono text-xl sm:text-3xl font-black text-[#EF4444] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
+                  >
+                    {knightDamagePopup.label}
+                  </div>
+                )}
+
+                {showBookWave !== null && (
+                  <svg
+                    key={showBookWave}
+                    viewBox="0 0 140 140"
+                    className="absolute inset-0 m-auto w-32 h-32 sm:w-48 sm:h-48 z-30 pointer-events-none animate-dark-wave"
+                  >
+                    <circle cx="70" cy="70" r="46" fill="none" stroke="#EF4444" strokeWidth="7" strokeDasharray="16 10" />
+                    <circle cx="70" cy="70" r="28" fill="rgba(168,85,247,0.35)" stroke="#A855F7" strokeWidth="5" />
+                    <path d="M 24 40 Q 70 70 24 100" fill="none" stroke="#EF4444" strokeWidth="6" strokeLinecap="round" />
+                    <path d="M 116 40 Q 70 70 116 100" fill="none" stroke="#C084FC" strokeWidth="6" strokeLinecap="round" />
+                  </svg>
+                )}
+
+                <PaleKnightSvg
+                  state={battle.knightHp === 0 ? 'defeated' : knightAnim}
+                  dominance={knightDominance}
+                />
+              </div>
+
+              <div className="relative w-[47%] max-w-[240px] h-full flex items-center justify-center">
+                {bookDamagePopup && (
+                  <div
+                    key={bookDamagePopup.key}
+                    dir="ltr"
+                    className="absolute top-1 left-1/2 z-30 pointer-events-none font-mono text-xl sm:text-3xl font-black text-[#38BDF8] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
+                  >
+                    {bookDamagePopup.label}
+                  </div>
+                )}
+
+                {showKnightSlash !== null && (
+                  <>
+                    <svg
+                      key={`${showKnightSlash}-1`}
+                      viewBox="0 0 140 140"
+                      className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-slash-one"
+                      style={{ filter: 'drop-shadow(0 0 14px #38BDF8)' }}
+                    >
+                      <path d="M 16 112 Q 66 30 128 18" stroke="#FFFFFF" strokeWidth="10" fill="none" strokeLinecap="round" />
+                      <path d="M 24 120 Q 76 44 130 30" stroke="#38BDF8" strokeWidth="6" fill="none" strokeLinecap="round" />
+                    </svg>
+                    <svg
+                      key={`${showKnightSlash}-2`}
+                      viewBox="0 0 140 140"
+                      className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-slash-two"
+                      style={{ filter: 'drop-shadow(0 0 14px #E0F2FE)' }}
+                    >
+                      <path d="M 18 24 Q 72 62 126 116" stroke="#E0F2FE" strokeWidth="9" fill="none" strokeLinecap="round" />
+                      <path d="M 12 38 Q 66 76 118 124" stroke="#10B981" strokeWidth="5" fill="none" strokeLinecap="round" />
+                    </svg>
+                  </>
+                )}
+
+                <BookMonsterSvg
+                  tag={currentQuestion.zombieTag}
+                  state={battle.bookHp === 0 ? 'defeated' : bookAnim}
+                  dominance={bookDominance}
+                  hitBurstKey={bookHitBurstKey}
+                />
+              </div>
+            </div>
+
+            {/* ROW 5: ARENA COMBAT NARRATION STRIP */}
+            <div className="relative z-20 mx-auto max-w-3xl w-full rounded-lg bg-[#131727]/90 border border-[#2a3150] px-2.5 py-1 text-center backdrop-blur-sm shrink-0 truncate">
+              <span className="text-[11px] sm:text-xs font-bold text-[#E2E8F0]">
+                <BidiText text={syncError ? `⚠️ ${syncError}` : combatBannerText} />
+              </span>
+            </div>
+          </section>
+
+          {/* BOTTOM SECTION (44% OF 100dvh): LOBBY ROSTER OR ACTIVE QUESTION */}
+          <section className="relative z-10 h-[44%] min-h-0 w-full rounded-2xl bg-[#0e111b]/95 border border-[#252b44] p-2 sm:p-3 shadow-[0_-4px_24px_rgba(0,0,0,0.6)] flex flex-col justify-between gap-1.5 overflow-hidden">
+            {isBooting || (!isPresenterUnlocked && !isPlayersSnapshotReady) ? (
+              <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center">
+                <Wifi className="w-6 h-6 text-[#38BDF8] animate-pulse" />
+                <p className="text-xs sm:text-sm font-bold text-[#CBD5E1]">
+                  جاري الاتصال بقاعدة البيانات اللحظية ومزامنة ساحة المعركة...
+                </p>
+              </div>
+            ) : battle.phase === 'lobby' ? (
+              <div className="flex-1 min-h-0 flex flex-col items-center justify-between text-center gap-2 px-1 py-0.5 overflow-hidden">
+                {isPresenterUnlocked ? (
+                  <>
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-black text-[#10B981] bg-[#10B981]/10 px-3 py-0.5 rounded-full border border-[#10B981]/40 shrink-0">
+                      <Unlock className="w-3.5 h-3.5" />
+                      <span>لوحة تحكم المُقدّم مفعّلة — راقب انضمام القاعة ثم ابدأ</span>
+                    </div>
+
+                    <HostLobbyRoster playersList={sessionPlayers.playersList} />
+
+                    <div className="flex items-center justify-center gap-2 w-full max-w-md shrink-0">
+                      <button
+                        type="button"
+                        disabled={isActionBusy || !isConnected}
+                        onClick={handleStartBattle}
+                        className="flex-1 py-2.5 px-5 rounded-xl bg-gradient-to-l from-[#10B981] to-[#38BDF8] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 text-[#08090d] text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(56,189,248,0.35)] cursor-pointer min-h-[42px]"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>ابدأ المعركة (السؤال 1)</span>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center">
+                    {registeredPlayer && (
+                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#141a2e] border border-[#38BDF8]/50">
+                        <BattleAvatarSvg avatarId={registeredPlayer.avatarId} className="w-7 h-7" />
+                        <span className="text-xs sm:text-sm font-black text-[#FFFFFF]">
+                          مرحباً، {registeredPlayer.name}!
                         </span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
-                        <span className="truncate text-[#E2E8F0]">
+                      </div>
+                    )}
+                    <h2 className="text-sm sm:text-base font-black text-[#FFFFFF]">
+                      تم تسجيلك بنجاح — بانتظار بدء المعركة من المُقدّم...
+                    </h2>
+                    <p className="text-[11px] sm:text-xs text-[#94A3B8] max-w-md">
+                      المنضمون معك في الساحة الآن:{' '}
+                      <strong className="text-[#38BDF8] font-mono">
+                        {sessionPlayers.playersList.length}
+                      </strong>{' '}
+                      لاعباً. أبقِ هذه الشاشة مفتوحة وسيبدأ السؤال الأول فور ضغط المُقدّم!
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* ACTIVE WAVE (`voting` OR `result`) */
+              <>
+                <div className="shrink-0">
+                  <h2
+                    className="font-black text-[#F8FAFC] leading-snug line-clamp-2"
+                    style={{ fontSize: 'clamp(11.5px, 2.8vw, 15px)' }}
+                  >
+                    <span className="text-[#38BDF8] font-mono ml-1">
+                      {isFinalWave ? 'س8 (الحاسمة):' : `س${currentQuestion.id}:`}
+                    </span>
+                    <BidiText text={currentQuestion.question} />
+                  </h2>
+                </div>
+
+                <div className="flex-1 min-h-0 grid grid-rows-3 gap-1 sm:gap-1.5">
+                  {(['A', 'B', 'C'] as VoteOptionKey[]).map((key) => {
+                    const isSelected = lockedChoice === key;
+                    const isResult = battle.phase === 'result';
+                    const isCorrect = key === currentQuestion.correctOption;
+                    const pct = displayedPercentages[key];
+                    const optionCount = activeResolution ? activeResolution.counts[key] : 0;
+
+                    const accentColor = isResult
+                      ? isCorrect
+                        ? '#10B981'
+                        : '#475569'
+                      : key === 'A'
+                      ? '#38BDF8'
+                      : key === 'B'
+                      ? '#10B981'
+                      : '#C084FC';
+
+                    const buttonStyle = isResult
+                      ? isCorrect
+                        ? 'bg-[#121a24] border-[#10B981] shadow-[0_0_12px_rgba(16,185,129,0.28)]'
+                        : isSelected
+                        ? 'bg-[#1a1218] border-[#EF4444]/80 opacity-85'
+                        : 'bg-[#121522]/70 border-[#252b44] opacity-60'
+                      : isSelected
+                      ? 'bg-[#131e30] border-[#38BDF8] shadow-[0_0_14px_rgba(56,189,248,0.3)]'
+                      : 'bg-[#141828] border-[#262d47] hover:border-[#475569] active:scale-[0.99]';
+
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        disabled={isResult || lockedChoice !== null || isSubmittingVote}
+                        onClick={() => handleVoteOption(key)}
+                        className={`w-full h-full min-h-[34px] text-right rounded-xl px-2.5 py-1 border transition-all relative overflow-hidden flex items-center justify-between gap-2 ${buttonStyle} ${
+                          !isResult && lockedChoice === null ? 'cursor-pointer' : 'cursor-default'
+                        }`}
+                      >
+                        {isResult && (
+                          <div
+                            className="absolute inset-y-0 right-0 opacity-25 transition-all duration-500 pointer-events-none"
+                            style={{ width: `${pct}%`, backgroundColor: accentColor }}
+                          />
+                        )}
+
+                        <div className="relative z-10 flex items-center gap-2 min-w-0 flex-1">
+                          <span
+                            className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg font-mono text-xs sm:text-sm font-black flex items-center justify-center shrink-0 border"
+                            style={{
+                              backgroundColor:
+                                (isResult && isCorrect) || (!isResult && isSelected)
+                                  ? accentColor
+                                  : '#0b0e18',
+                              color:
+                                (isResult && isCorrect) || (!isResult && isSelected)
+                                  ? '#08090d'
+                                  : accentColor,
+                              borderColor: accentColor,
+                            }}
+                          >
+                            {key}
+                          </span>
+                          <span
+                            className="font-bold text-[#F8FAFC] leading-tight line-clamp-1 sm:line-clamp-2"
+                            style={{ fontSize: 'clamp(11px, 2.6vw, 14px)' }}
+                          >
+                            <BidiText text={currentQuestion.options[key]} />
+                          </span>
+                        </div>
+
+                        <div className="relative z-10 flex items-center gap-1.5 shrink-0">
+                          {!isResult && isSelected && (
+                            <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0" />
+                          )}
+                          {isResult && isCorrect && (
+                            <span className="text-[9px] sm:text-[10px] font-black px-1.5 py-0.5 rounded bg-[#10B981] text-[#08090d]">
+                              الصحيح
+                            </span>
+                          )}
+                          {isResult && (
+                            <span
+                              dir="ltr"
+                              className="font-mono text-[11px] sm:text-xs font-black text-[#FFFFFF] tabular-nums whitespace-nowrap"
+                            >
+                              {pct}% ({optionCount})
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* FOOTER STRIP: PRESENTER PRIMARY ACTION OR STUDENT STATUS */}
+                <div className="shrink-0 flex items-center justify-between gap-2 pt-0.5 min-h-[34px]">
+                  {isPresenterUnlocked ? (
+                    <div className="flex items-center justify-between gap-2 w-full">
+                      <div className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-[#94A3B8] truncate min-w-0">
+                        {battle.phase === 'voting' ? (
+                          <>
+                            <Users className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                            <span>
+                              عدد المصوتين:{' '}
+                              <strong className="text-[#FFFFFF] font-mono">
+                                {liveVotes.totalVotes}
+                              </strong>{' '}
+                              من{' '}
+                              <strong className="text-[#38BDF8] font-mono">
+                                {sessionPlayers.playersList.length}
+                              </strong>
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+                            <span className="truncate text-[#E2E8F0]">
+                              <BidiText text={currentQuestion.explanation} />
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      {battle.phase === 'voting' ? (
+                        <button
+                          type="button"
+                          disabled={isActionBusy || !isConnected}
+                          onClick={handleResolveWave}
+                          className="flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl bg-gradient-to-l from-[#F59E0B] to-[#EF4444] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 text-[#08090d] text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 shadow-[0_0_16px_rgba(245,158,11,0.3)] cursor-pointer min-h-[36px]"
+                        >
+                          <Gavel className="w-4 h-4 shrink-0" />
+                          <span>حسم التصويت وتنفيذ الهجمة ({liveVotes.totalVotes} صوت)</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isActionBusy || !isConnected}
+                          onClick={handleAdvanceWave}
+                          className="flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl bg-gradient-to-l from-[#10B981] to-[#38BDF8] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 text-[#08090d] text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 shadow-[0_0_16px_rgba(16,185,129,0.3)] cursor-pointer min-h-[36px]"
+                        >
+                          {isFinalWave ? (
+                            <>
+                              <Trophy className="w-4 h-4 shrink-0" />
+                              <span>عرض النتيجة النهائية</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>
+                                الانتقال للسؤال التالي (السؤال {battle.waveIndex + 2} من {TOTAL_WAVES})
+                              </span>
+                              <ArrowLeft className="w-4 h-4 shrink-0" />
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 w-full text-[10.5px] sm:text-xs">
+                      {battle.phase === 'voting' ? (
+                        lockedChoice ? (
+                          <span className="font-bold text-[#10B981] flex items-center gap-1 truncate">
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>تم تسجيل صوتك بنجاح، بانتظار حسم المُقدّم للسؤال...</span>
+                          </span>
+                        ) : (
+                          <span className="text-[#94A3B8] truncate">
+                            اختر إجابتك باللمس — يمكنك التصويت مرة واحدة لكل سؤال
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-[#E2E8F0] font-semibold flex items-center gap-1 truncate">
+                          <Sparkles className="w-3 h-3 text-[#10B981] shrink-0" />
                           <BidiText text={currentQuestion.explanation} />
                         </span>
-                      </>
-                    )}
-                  </div>
-
-                  {battle.phase === 'voting' ? (
-                    <button
-                      type="button"
-                      disabled={isActionBusy || !isConnected}
-                      onClick={handleResolveWave}
-                      className="flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl bg-gradient-to-l from-[#F59E0B] to-[#EF4444] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 text-[#08090d] text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 shadow-[0_0_16px_rgba(245,158,11,0.3)] cursor-pointer min-h-[36px]"
-                    >
-                      <Gavel className="w-4 h-4 shrink-0" />
-                      <span>حسم التصويت وتنفيذ الهجمة ({liveVotes.totalVotes} صوت)</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={isActionBusy || !isConnected}
-                      onClick={handleAdvanceWave}
-                      className="flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl bg-gradient-to-l from-[#10B981] to-[#38BDF8] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 text-[#08090d] text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 shadow-[0_0_16px_rgba(16,185,129,0.3)] cursor-pointer min-h-[36px]"
-                    >
-                      {isFinalWave ? (
-                        <>
-                          <Trophy className="w-4 h-4 shrink-0" />
-                          <span>عرض النتيجة النهائية</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>
-                            الانتقال للسؤال التالي (السؤال {battle.waveIndex + 2} من {TOTAL_WAVES})
-                          </span>
-                          <ArrowLeft className="w-4 h-4 shrink-0" />
-                        </>
                       )}
-                    </button>
+                    </div>
                   )}
                 </div>
-              ) : (
-                <div className="flex items-center justify-between gap-2 w-full text-[10.5px] sm:text-xs">
-                  {battle.phase === 'voting' ? (
-                    lockedChoice ? (
-                      <span className="font-bold text-[#10B981] flex items-center gap-1 truncate">
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>تم تسجيل صوتك بنجاح، بانتظار حسم المُقدّم للسؤال...</span>
-                      </span>
-                    ) : (
-                      <span className="text-[#94A3B8] truncate">
-                        اختر إجابتك باللمس — يمكنك التصويت مرة واحدة لكل سؤال
-                      </span>
-                    )
-                  ) : (
-                    <span className="text-[#E2E8F0] font-semibold flex items-center gap-1 truncate">
-                      <Sparkles className="w-3 h-3 text-[#10B981] shrink-0" />
-                      <BidiText text={currentQuestion.explanation} />
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </section>
+              </>
+            )}
+          </section>
+        </>
+      )}
 
       {/* PRESENTER PIN MODAL (CODE: 5273) */}
       {pinModalOpen && (
@@ -1468,7 +1692,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
 
             <div className="space-y-1.5">
               <label className="text-xs text-[#CBD5E1] block">
-                أدخل رمز المُقدّم لتفعيل أزرار إدارة المعركة:
+                أدخل رمز المُقدّم لتفعيل أزرار إدارة المعركة (لا يتطلب التسجيل كلاعب):
               </label>
               <input
                 type="password"
@@ -1525,8 +1749,8 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             </div>
 
             <p className="text-xs leading-relaxed text-[#CBD5E1]">
-              سيؤدي هذا الإجراء إلى إنشاء جلسة جديدة (<code dir="ltr" className="text-[#38BDF8]">sessionId</code>)، مسح جميع أصوات الجلسة السابقة نهائياً، إعادة صحة الفارس والكتاب إلى{' '}
-              <strong className="text-[#FFFFFF]">100 HP</strong>، والعودة إلى شاشة البداية (السؤال 1).
+              سيؤدي هذا الإجراء إلى إنشاء جلسة جديدة (<code dir="ltr" className="text-[#38BDF8]">sessionId</code>)، مسح قائمة اللاعبين والترتيب وأصوات الجلسة السابقة نهائياً، وإعادة الصحة إلى{' '}
+              <strong className="text-[#FFFFFF]">100 HP</strong> والعودة إلى شاشة البداية (السؤال 1).
             </p>
 
             <div className="flex items-center gap-2 pt-1">

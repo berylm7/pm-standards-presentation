@@ -10,16 +10,26 @@ import {
   getSlideVisualWidgetType,
 } from './presentationHelpers';
 import {
+  AllSessionVotesMap,
+  BattlePlayerProfile,
   PRESENTER_PIN,
   TOTAL_WAVES,
   applyAdvanceFromResult,
   applyIdempotentWaveResolution,
+  computeLeaderboard,
   computeTallyFromVoterMap,
   createInitialBattleState,
   didKnightWinTally,
+  getPlayerPath,
   getStudentVotePath,
   getWaveVotesCollectionPath,
+  validatePlayerName,
 } from '../services/battleVoteService';
+import {
+  BATTLE_AVATARS,
+  isValidAvatarId,
+  pickRandomAvatarId,
+} from '../components/BattleAvatars';
 
 test('Presentation has 15 concise academic slides (1..15) with Siemens PM@Siemens case study and exact cover title', () => {
   assert.equal(ALL_SLIDES.length, 15);
@@ -308,4 +318,110 @@ test('Strict 4-state State Machine, idempotent wave resolution, and isolated 40-
   assert.equal(state.knightWins + state.bookWins, 8);
   assert.equal(state.bookHp, 0);
   assert.equal(state.finalOutcome, 'knight-win');
+});
+
+test('Player registration validation, 5 avatars, and 40-player x 8-wave leaderboard ranking', () => {
+  assert.equal(BATTLE_AVATARS.length, 5);
+  assert.equal(isValidAvatarId(pickRandomAvatarId()), true);
+  assert.equal(validatePlayerName('').valid, false);
+  assert.equal(validatePlayerName('   ').valid, false);
+  assert.equal(validatePlayerName('أ').valid, false);
+  assert.equal(validatePlayerName('أحمد').valid, true);
+  assert.equal(validatePlayerName('اسم طويل جداً يتجاوز عشرين حرفاً بالتأكيد').valid, false);
+
+  assert.equal(
+    getPlayerPath('sess_abc', 'v_player_7'),
+    'sessions/sess_abc/players/v_player_7'
+  );
+
+  // Edge cases: 0, 1, 2 players (<3 for podium)
+  assert.equal(computeLeaderboard({}, {}).length, 0);
+  const onePlayer: Record<string, BattlePlayerProfile> = {
+    v_only: { voterId: 'v_only', name: 'سارة', avatarId: 'pale-knight', joinedAt: 100 },
+  };
+  const oneLb = computeLeaderboard(onePlayer, {});
+  assert.equal(oneLb.length, 1);
+  assert.equal(oneLb[0].correctCount, 0);
+  assert.equal(oneLb[0].wrongCount, 8);
+
+  // 40 players x 8 waves stress + tie-break accuracy check
+  const playersMap: Record<string, BattlePlayerProfile> = {};
+  const allVotes: AllSessionVotesMap = {};
+  for (let w = 0; w < 8; w++) allVotes[`wave_${w}`] = {};
+
+  for (let i = 1; i <= 40; i++) {
+    const vid = `v_${i}`;
+    playersMap[vid] = {
+      voterId: vid,
+      name: `طالب ${i}`,
+      avatarId: BATTLE_AVATARS[i % 5].id,
+      joinedAt: 1000 + i,
+    };
+
+    // Player 1 & Player 2 both get 8/8, but Player 2 is faster -> Player 2 MUST be Rank #1!
+    // Player 3 gets 7/8 -> Rank #3!
+    // Others get (i % 7) correct out of 8 (some skip questions)
+    const targetCorrect = i === 1 || i === 2 ? 8 : i === 3 ? 7 : i % 7;
+    const perQuestionMs = i === 2 ? 1200 : i === 1 ? 2500 : 1500 + i * 50;
+
+    for (let w = 0; w < 8; w++) {
+      const correctOpt = BATTLE_QUESTIONS[w].correctOption;
+      const wrongOpt: VoteOptionKey = correctOpt === 'A' ? 'C' : 'A';
+      if (w < targetCorrect) {
+        allVotes[`wave_${w}`][vid] = {
+          choice: correctOpt,
+          isCorrect: true,
+          responseMs: perQuestionMs,
+          votedAt: 2000 + w * 1000,
+        };
+      } else if (i % 4 !== 0) {
+        // Some players answer wrong, others skip — both count toward wrongCount = 8 - correctCount
+        allVotes[`wave_${w}`][vid] = {
+          choice: wrongOpt,
+          isCorrect: false,
+          responseMs: perQuestionMs,
+          votedAt: 2000 + w * 1000,
+        };
+      }
+    }
+  }
+
+  const tStart = performance.now();
+  const lb = computeLeaderboard(playersMap, allVotes);
+  const elapsedMs = performance.now() - tStart;
+
+  assert.equal(lb.length, 40);
+  assert.ok(elapsedMs < 25, `Leaderboard computation for 40x8 should be fast, took ${elapsedMs}ms`);
+
+  // Verify Top 3 exact order & tie-break
+  assert.equal(lb[0].voterId, 'v_2');
+  assert.equal(lb[0].rank, 1);
+  assert.equal(lb[0].correctCount, 8);
+  assert.equal(lb[0].wrongCount, 0);
+
+  assert.equal(lb[1].voterId, 'v_1');
+  assert.equal(lb[1].rank, 2);
+  assert.equal(lb[1].correctCount, 8);
+  assert.equal(lb[1].wrongCount, 0);
+
+  assert.equal(lb[2].voterId, 'v_3');
+  assert.equal(lb[2].rank, 3);
+  assert.equal(lb[2].correctCount, 7);
+  assert.equal(lb[2].wrongCount, 1);
+
+  // Every player strictly satisfies correctCount + wrongCount === 8 and monotonic sorting
+  for (let i = 0; i < lb.length; i++) {
+    assert.equal(lb[i].rank, i + 1);
+    assert.equal(lb[i].correctCount + lb[i].wrongCount, 8);
+    if (i > 0) {
+      const prev = lb[i - 1];
+      const curr = lb[i];
+      assert.ok(
+        prev.correctCount > curr.correctCount ||
+          (prev.correctCount === curr.correctCount &&
+            prev.totalResponseMs <= curr.totalResponseMs),
+        `Ranking order violated between #${prev.rank} and #${curr.rank}`
+      );
+    }
+  }
 });
