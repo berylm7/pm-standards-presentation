@@ -151,12 +151,12 @@ export const SlideOverviewGrid: React.FC<SlideOverviewGridProps> = ({
 
   const sections = [
     { id: 'all', label: `كل الشرائح (${slides.length})` },
-    { id: 'intro', label: 'المقدمة (1-3)' },
-    { id: 'ch1', label: 'المبحث الأول: الإطار المفاهيمي (4-7)' },
-    { id: 'ch2', label: 'المبحث الثاني: المرجعيات العالمية (8-12)' },
-    { id: 'ch3', label: 'المبحث الثالث: ISO وAgile (13-17)' },
-    { id: 'case', label: 'دراسة الحالة ومعركة المعايير (18-22)' },
-    { id: 'closing', label: 'الخاتمة والمراجع (23-24)' },
+    { id: 'intro', label: 'المقدمة (1-2)' },
+    { id: 'ch1', label: 'المبحث الأول (3-4)' },
+    { id: 'ch2', label: 'المبحث الثاني (5-6)' },
+    { id: 'ch3', label: 'المبحث الثالث (7-8)' },
+    { id: 'case', label: 'دراسة حالة Siemens + اللعبة (9-13)' },
+    { id: 'closing', label: 'الخاتمة والمراجع (14-15)' },
   ];
 
   const filteredSlides = slides.filter((s) => {
@@ -181,36 +181,36 @@ export const SlideOverviewGrid: React.FC<SlideOverviewGridProps> = ({
   const getWidgetLabel = (slide: SlideData) => {
     const type = getSlideVisualWidgetType(slide);
     switch (type) {
-      case 'svg-project-triangle':
-        return 'مثلث القيود والقيمة';
-      case 'svg-standards-hierarchy':
-        return 'هرم المعيار والإطار والمنهجية';
-      case 'svg-pmbok-shift':
-        return 'تطور PMBOK 6 ◄ 7';
-      case 'widget-prince2-governance':
-        return 'حوكمة PRINCE2';
-      case 'svg-ipma-eye':
-        return 'عين الكفاءة IPMA';
-      case 'widget-iso-evolution':
-        return 'مقارنة ISO 21500/21502';
-      case 'svg-scrum-loop':
-        return 'دورة Scrum التفاعلية';
-      case 'case-crisis-dashboard':
-        return 'تشخيص أزمة المنصة';
-      case 'case-governance-blueprint':
-        return 'مصفوفة حوكمة RACI';
-      case 'svg-case-hybrid-pipeline':
-        return 'معمارية الحل الهجين';
-      case 'case-impact-comparison':
-        return 'مقارنة الأثر قبل/بعد';
+      case 'intro-flow':
+        return 'مخطط سهمي: فوضى ◄ معايير ◄ نجاح';
+      case 'project-triangle':
+        return 'مثلث القيمة ولغة العمل العالمية';
+      case 'open-standard-table':
+        return 'جدول مقارنة مفتوح (Standard vs Methodology)';
+      case 'pmbok-vs-prince2':
+        return 'مقارنة مرئية (PMBOK 7 ⇄ PRINCE2)';
+      case 'ipma-triad':
+        return 'مخطط كفاءات IPMA الثلاثي';
+      case 'iso-evolution':
+        return 'تطور ISO 21500 ◄ ISO 21502';
+      case 'scrum-cycle':
+        return 'دورة Scrum التلقائية (Spotify/Microsoft)';
+      case 'siemens-challenge':
+        return 'PM@Siemens: تشتت عالمي ◄ لغة موحدة';
+      case 'siemens-triad':
+        return 'هيكل PMBOK + PRINCE2 + IPMA في سيمنز';
+      case 'siemens-hybrid':
+        return 'الدمج الهجين (ISO 21502 + Scrum)';
+      case 'siemens-impact':
+        return 'لوحة قياس Siemens (قبل vs بعد)';
       case 'battle-game':
         return '⚔️ لعبة معركة المعايير (8 موجات)';
-      case 'static-table':
-        return 'جدول مقارنة تفاعلي';
-      case 'static-flow':
-        return 'مسار تدفقي (RTL)';
+      case 'conclusion-recs':
+        return '3 نتائج + 3 توصيات عملية';
+      case 'references-summary':
+        return 'المصادر المعتمدة والمناقشة';
       default:
-        return 'لوحة تحليلية';
+        return 'شريحة غلاف مفتوحة';
     }
   };
 

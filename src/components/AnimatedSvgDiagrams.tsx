@@ -1,1263 +1,936 @@
-import React, { useState, useEffect } from 'react';
-import { SlideData } from '../types/slides';
+import React from 'react';
 import { BidiText } from './BidiText';
-import { Sparkles, Target, TrendingUp, ShieldCheck, Layers } from 'lucide-react';
-
-interface SyncedVisualProps {
-  activeStepIndex?: number;
-  onSelectStep?: (idx: number) => void;
-}
+import {
+  Globe,
+  CheckCircle2,
+  Sparkles,
+  BookOpen,
+  Award,
+  Layers,
+  ShieldCheck,
+} from 'lucide-react';
 
 /**
- * 1. Animated SVG: Extended Project Constraints Triangle & Value Hub (Slide 4)
+ * SLIDE 2: Introduction — Auto-Animated Problem -> Standards -> Success RTL Flowchart
  */
-export const ProjectValueTriangleSvg: React.FC<SyncedVisualProps> = ({
-  activeStepIndex = 0,
-  onSelectStep,
-}) => {
-  const [selected, setSelected] = useState<number>(0);
+export const IntroFlowDiagram: React.FC = () => (
+  <div
+    dir="rtl"
+    className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
+  >
+    <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0">
+      <span className="text-xs sm:text-sm font-black text-[#FFFFFF]">
+        المسار المنهجي: من الفوضى إلى النجاح القياسي
+      </span>
+      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#38BDF8]/40 text-[#38BDF8]">
+        مخطط تدفقي تلقائي
+      </span>
+    </div>
 
-  useEffect(() => {
-    setSelected(activeStepIndex % 4);
-  }, [activeStepIndex]);
+    <div className="flex-1 flex items-center justify-center min-h-0">
+      <svg
+        viewBox="0 0 540 250"
+        className="w-full h-auto max-h-[260px] select-none"
+        role="img"
+        aria-label="مخطط التحول من فوضى المشاريع إلى النجاح عبر المعايير الدولية"
+      >
+        {/* Right Node: Project Chaos */}
+        <rect x="372" y="42" width="152" height="156" rx="16" fill="#18181B" stroke="#EF4444" strokeWidth="2.2" />
+        <text x="448" y="72" textAnchor="middle" fill="#EF4444" fontSize="13" fontWeight="800">
+          1. فوضى المشاريع
+        </text>
+        <text x="448" y="102" textAnchor="middle" fill="#F4F4F5" fontSize="11">
+          • غياب لغة إدارية موحدة
+        </text>
+        <text x="448" y="126" textAnchor="middle" fill="#F4F4F5" fontSize="11">
+          • زحف النطاق والتأخير
+        </text>
+        <text x="448" y="150" textAnchor="middle" fill="#F4F4F5" fontSize="11">
+          • تضخم الميزانية والهدر
+        </text>
+        <text x="448" y="176" textAnchor="middle" fill="#FCA5A5" fontSize="10" fontWeight="700">
+          (اجتهاد فردي غير منضبط)
+        </text>
 
-  const handleSelect = (idx: number) => {
-    setSelected(idx);
-    onSelectStep?.(idx);
-  };
+        {/* Animated Arrow 1 -> 2 */}
+        <line x1="368" y1="120" x2="342" y2="120" stroke="#38BDF8" strokeWidth="3" className="animate-svg-flow" />
+        <polygon points="338,120 349,113 349,127" fill="#38BDF8" />
+        <circle r="4.5" fill="#38BDF8">
+          <animateMotion dur="1.8s" repeatCount="indefinite" path="M 368 120 L 340 120" />
+        </circle>
 
-  const nodes = [
-    {
-      title: 'خصائص المشروع الفريدة',
-      metric: 'بداية ونهاية محددة',
-      desc: 'مسعى مؤقت يُنشئ منتجاً أو خدمة فريدة تختلف عن العمليات التشغيلية المتكررة.',
-      color: '#38BDF8',
-    },
-    {
-      title: 'المثلث الحديدي (النطاق · الزمن · التكلفة)',
-      metric: 'توازن القيود الثلاثة',
-      desc: 'تغيير أي ضلع من أضلاع المثلث يؤثر مباشرة على الضلعين الآخرين وعلى جودة المخرج.',
-      color: '#10B981',
-    },
-    {
-      title: 'القيمة والمنافع (Value Center)',
-      metric: 'الهدف الأعلى للمشروع',
-      desc: 'النجاح الحديث يُقاس بالأثر الاستراتيجي والعائد الفعلي المحقق للمؤسسة والمستفيد.',
-      color: '#F59E0B',
-    },
-    {
-      title: 'دورة الحياة وأصحاب المصلحة',
-      metric: 'إشراك مستمر',
-      desc: 'تتكامل المراحل (بدء، تخطيط، تنفيذ، متابعة، إغلاق) عبر إشراك أصحاب المصلحة باستمرار.',
-      color: '#A855F7',
-    },
-  ];
+        {/* Center Node: International Standards */}
+        <rect x="194" y="28" width="142" height="184" rx="16" fill="#18181B" stroke="#38BDF8" strokeWidth="2.6" />
+        <text x="265" y="60" textAnchor="middle" fill="#38BDF8" fontSize="13" fontWeight="800">
+          2. المعايير الدولية
+        </text>
+        <rect x="210" y="74" width="110" height="24" rx="6" fill="#27272A" stroke="#38BDF8" strokeOpacity="0.5" />
+        <text x="265" y="90" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontWeight="700" fontFamily="IBM Plex Mono, monospace">
+          PMBOK · PRINCE2
+        </text>
+        <rect x="210" y="106" width="110" height="24" rx="6" fill="#27272A" stroke="#F59E0B" strokeOpacity="0.5" />
+        <text x="265" y="122" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontWeight="700" fontFamily="IBM Plex Mono, monospace">
+          ISO 21502
+        </text>
+        <rect x="210" y="138" width="110" height="24" rx="6" fill="#27272A" stroke="#10B981" strokeOpacity="0.5" />
+        <text x="265" y="154" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontWeight="700" fontFamily="IBM Plex Mono, monospace">
+          IPMA · Scrum
+        </text>
+        <text x="265" y="192" textAnchor="middle" fill="#7DD3FC" fontSize="10" fontWeight="700">
+          (حوكمة + تكييف مرن)
+        </text>
 
-  const active = nodes[selected] || nodes[0];
+        {/* Animated Arrow 2 -> 3 */}
+        <line x1="190" y1="120" x2="164" y2="120" stroke="#10B981" strokeWidth="3" className="animate-svg-flow" />
+        <polygon points="160,120 171,113 171,127" fill="#10B981" />
+        <circle r="4.5" fill="#10B981">
+          <animateMotion dur="1.8s" begin="0.5s" repeatCount="indefinite" path="M 190 120 L 162 120" />
+        </circle>
 
-  return (
-    <div
-      dir="rtl"
-      className="w-full h-full rounded-xl bg-[#27272A] border border-[#3F3F46] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-md"
-    >
-      <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2 shrink-0 gap-2">
-        <span className="text-xs sm:text-sm font-bold text-[#FFFFFF]">
-          مثلث قيود المشروع ومنظومة القيمة
-        </span>
-        <span
-          className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border shrink-0"
-          style={{ color: active.color, borderColor: active.color }}
-        >
-          {active.metric}
-        </span>
+        {/* Left Node: Project Success */}
+        <rect x="16" y="42" width="142" height="156" rx="16" fill="#18181B" stroke="#10B981" strokeWidth="2.4" />
+        <text x="87" y="72" textAnchor="middle" fill="#10B981" fontSize="13" fontWeight="800">
+          3. نجاح المشروع
+        </text>
+        <text x="87" y="102" textAnchor="middle" fill="#F4F4F5" fontSize="11">
+          • وضوح الأدوار والقرار
+        </text>
+        <text x="87" y="126" textAnchor="middle" fill="#F4F4F5" fontSize="11">
+          • ضبط الوقت والميزانية
+        </text>
+        <text x="87" y="150" textAnchor="middle" fill="#F4F4F5" fontSize="11">
+          • تعظيم القيمة للعميل
+        </text>
+        <text x="87" y="176" textAnchor="middle" fill="#6EE7B7" fontSize="10" fontWeight="700">
+          (نضج مؤسسي مستدام)
+        </text>
+      </svg>
+    </div>
+
+    <div className="rounded-xl bg-[#18181B] border border-[#3F3F46] px-3.5 py-2.5 text-xs text-[#F4F4F5] flex items-center gap-2 shrink-0">
+      <Sparkles className="w-4 h-4 text-[#F59E0B] shrink-0" />
+      <span>اتجاه القراءة والتأثير: معالجة العشوائية بالمعايير الدولية تقود مباشرة إلى تسليم قيمة موثوقة.</span>
+    </div>
+  </div>
+);
+
+/**
+ * SLIDE 3: Chapter 1 Req 1 — Project Value Triangle + Global Language Banner
+ */
+export const ProjectTriangleAndLanguageDiagram: React.FC = () => (
+  <div
+    dir="rtl"
+    className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
+  >
+    <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0">
+      <span className="text-xs sm:text-sm font-black text-[#FFFFFF]">
+        مثلث قيود المشروع وتوحيد لغة العمل العالمية
+      </span>
+      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#10B981]/40 text-[#10B981]">
+        منظومة القيمة
+      </span>
+    </div>
+
+    <div className="flex-1 flex items-center justify-center min-h-0">
+      <svg
+        viewBox="0 0 520 220"
+        className="w-full h-auto max-h-[220px] select-none"
+        role="img"
+        aria-label="مثلث إدارة المشاريع وتوحيد اللغة المهنية"
+      >
+        <polygon
+          points="260,26 424,192 96,192"
+          fill="#18181B"
+          fillOpacity="0.7"
+          stroke="#52525B"
+          strokeWidth="2.2"
+          className="animate-svg-flow"
+        />
+        <circle r="4.5" fill="#38BDF8">
+          <animateMotion dur="4.2s" repeatCount="indefinite" path="M 260 26 L 424 192 L 96 192 Z" />
+        </circle>
+
+        <rect x="188" y="8" width="144" height="44" rx="10" fill="#18181B" stroke="#38BDF8" strokeWidth="2" />
+        <text x="260" y="27" textAnchor="middle" fill="#38BDF8" fontSize="11" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          SCOPE
+        </text>
+        <text x="260" y="44" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
+          النطاق والجودة
+        </text>
+
+        <rect x="352" y="166" width="146" height="44" rx="10" fill="#18181B" stroke="#10B981" strokeWidth="2" />
+        <text x="425" y="185" textAnchor="middle" fill="#10B981" fontSize="11" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          TIME
+        </text>
+        <text x="425" y="202" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
+          الجدول الزمني
+        </text>
+
+        <rect x="22" y="166" width="146" height="44" rx="10" fill="#18181B" stroke="#A855F7" strokeWidth="2" />
+        <text x="95" y="185" textAnchor="middle" fill="#A855F7" fontSize="11" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          COST
+        </text>
+        <text x="95" y="202" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
+          الميزانية والمخاطر
+        </text>
+
+        <circle cx="260" cy="126" r="38" fill="#18181B" stroke="#F59E0B" strokeWidth="2.6" />
+        <text x="260" y="122" textAnchor="middle" fill="#F59E0B" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          VALUE
+        </text>
+        <text x="260" y="139" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontWeight="700">
+          القيمة والأثر
+        </text>
+      </svg>
+    </div>
+
+    {/* Dedicated Banner: Importance of Unifying Global Work Language */}
+    <div className="rounded-xl bg-[#18181B] border border-[#38BDF8]/40 p-3 flex items-center gap-3 shrink-0">
+      <div className="w-9 h-9 rounded-lg bg-[#27272A] border border-[#38BDF8]/50 flex items-center justify-center shrink-0">
+        <Globe className="w-5 h-5 text-[#38BDF8]" />
       </div>
-
-      <div className="flex-1 min-h-0 flex items-center justify-center">
-        <svg viewBox="0 0 520 236" className="w-full h-auto max-h-[230px] select-none" role="img" aria-label="مثلث إدارة المشاريع والقيمة">
-          <polygon
-            points="260,28 430,204 90,204"
-            fill="#18181B"
-            fillOpacity="0.65"
-            stroke="#52525B"
-            strokeWidth="2.2"
-            strokeDasharray="6 4"
-          />
-
-          <circle r="4.5" fill="#38BDF8">
-            <animateMotion dur="4.2s" repeatCount="indefinite" path="M 260 28 L 430 204 L 90 204 Z" />
-          </circle>
-
-          {/* Top Vertex: Scope */}
-          <g onClick={() => handleSelect(0)} className="cursor-pointer">
-            <rect
-              x="185"
-              y="10"
-              width="150"
-              height="46"
-              rx="10"
-              fill={selected === 0 ? '#18181B' : '#27272A'}
-              stroke={selected === 0 ? '#38BDF8' : '#3F3F46'}
-              strokeWidth={selected === 0 ? '2.2' : '1.4'}
-            />
-            <text x="260" y="30" textAnchor="middle" fill="#38BDF8" fontSize="11" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              SCOPE
-            </text>
-            <text x="260" y="47" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
-              النطاق والجودة
-            </text>
-          </g>
-
-          {/* Right Vertex: Time */}
-          <g onClick={() => handleSelect(1)} className="cursor-pointer">
-            <rect
-              x="355"
-              y="178"
-              width="145"
-              height="48"
-              rx="10"
-              fill={selected === 1 ? '#18181B' : '#27272A'}
-              stroke={selected === 1 ? '#10B981' : '#3F3F46'}
-              strokeWidth={selected === 1 ? '2.2' : '1.4'}
-            />
-            <text x="427" y="198" textAnchor="middle" fill="#10B981" fontSize="11" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              SCHEDULE
-            </text>
-            <text x="427" y="216" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
-              الجدول الزمني
-            </text>
-          </g>
-
-          {/* Left Vertex: Cost */}
-          <g onClick={() => handleSelect(3)} className="cursor-pointer">
-            <rect
-              x="20"
-              y="178"
-              width="145"
-              height="48"
-              rx="10"
-              fill={selected === 3 ? '#18181B' : '#27272A'}
-              stroke={selected === 3 ? '#A855F7' : '#3F3F46'}
-              strokeWidth={selected === 3 ? '2.2' : '1.4'}
-            />
-            <text x="92" y="198" textAnchor="middle" fill="#A855F7" fontSize="11" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              COST & RISK
-            </text>
-            <text x="92" y="216" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
-              الميزانية والمخاطر
-            </text>
-          </g>
-
-          {/* Center Value Hub */}
-          <g onClick={() => handleSelect(2)} className="cursor-pointer">
-            <circle
-              cx="260"
-              cy="132"
-              r="38"
-              fill={selected === 2 ? '#F59E0B' : '#18181B'}
-              stroke="#F59E0B"
-              strokeWidth="2.4"
-            />
-            <text
-              x="260"
-              y="128"
-              textAnchor="middle"
-              fill={selected === 2 ? '#18181B' : '#F59E0B'}
-              fontSize="12"
-              fontWeight="800"
-              fontFamily="IBM Plex Mono, monospace"
-            >
-              VALUE
-            </text>
-            <text
-              x="260"
-              y="145"
-              textAnchor="middle"
-              fill={selected === 2 ? '#18181B' : '#FFFFFF'}
-              fontSize="10"
-              fontWeight="700"
-            >
-              القيمة والأثر
-            </text>
-          </g>
-        </svg>
-      </div>
-
-      <div className="rounded-lg bg-[#18181B] border border-[#3F3F46] p-3 shrink-0">
-        <div className="text-xs font-black mb-1" style={{ color: active.color }}>
-          <BidiText text={active.title} />
-        </div>
-        <p className="text-xs text-[#F4F4F5] leading-relaxed">
-          <BidiText text={active.desc} />
+      <div className="min-w-0">
+        <div className="text-xs font-black text-[#38BDF8]">شريط توحيد لغة العمل العالمية</div>
+        <p className="text-xs text-[#F4F4F5] leading-snug">
+          المصطلحات الموحدة (ميثاق المشروع، سجل المخاطر، بوابات القرار) تتيح لفرق متعددة الدول العمل بتناغم فوري.
         </p>
       </div>
     </div>
-  );
-};
+  </div>
+);
 
 /**
- * 2. Animated SVG: 3-Layer Conceptual Pyramid — Standard / Framework / Methodology (Slide 6)
+ * SLIDE 5: Chapter 2 Req 1 — Open Visual Comparison Cards Linked by Arrows: PMBOK 7 <-> PRINCE2
  */
-export const StandardsHierarchySvg: React.FC<SyncedVisualProps> = ({
-  activeStepIndex = 0,
-  onSelectStep,
-}) => {
-  const [selected, setSelected] = useState<number>(0);
-
-  useEffect(() => {
-    setSelected(activeStepIndex % 4);
-  }, [activeStepIndex]);
-
-  const handleSelect = (idx: number) => {
-    setSelected(idx);
-    onSelectStep?.(idx);
-  };
-
-  const layers = [
-    {
-      title: 'طبقة المعيار القياسي (Standard)',
-      badge: 'ماذا يجب تحقيقه؟',
-      desc: 'مبادئ وإرشادات دولية متوافق عليها (مثل ISO 21502) توحّد المصطلحات والحوكمة دون فرض أداة واحدة.',
-      color: '#38BDF8',
-    },
-    {
-      title: 'طبقة الإطار المنهجي (Framework)',
-      badge: 'الهيكل والقواعد المرنة',
-      desc: 'إطار خفيف يحدد الأدوار والإيقاع (مثل Scrum أو PMBOK 7) ويترك للفريق مرونة اختيار التقنيات.',
-      color: '#10B981',
-    },
-    {
-      title: 'طبقة المنهجية التطبيقية (Methodology)',
-      badge: 'كيف ننفذ خطوة بخطوة؟',
-      desc: 'مجموعة إجراءات وقوالب وبوابات قرار مفصلة (مثل PRINCE2) تضبط التنفيذ والرقابة اليومية.',
-      color: '#A855F7',
-    },
-    {
-      title: 'التكييف التنظيمي (Tailoring)',
-      badge: 'ربط الطبقات بالسياق',
-      desc: 'تكييف الطبقات الثلاث وفق حجم المشروع ومخاطره وثقافة المؤسسة لتجنب البيروقراطية.',
-      color: '#F59E0B',
-    },
-  ];
-
-  const active = layers[selected] || layers[0];
-
-  return (
-    <div
-      dir="rtl"
-      className="w-full h-full rounded-xl bg-[#27272A] border border-[#3F3F46] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-md"
-    >
-      <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2 shrink-0 gap-2">
-        <span className="text-xs sm:text-sm font-bold text-[#FFFFFF]">
-          الهرم المفاهيمي للمعايير والأطر والمنهجيات
-        </span>
-        <span
-          className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border shrink-0"
-          style={{ color: active.color, borderColor: active.color }}
-        >
-          {active.badge}
-        </span>
-      </div>
-
-      <div className="flex-1 min-h-0 flex items-center justify-center">
-        <svg viewBox="0 0 520 232" className="w-full h-auto max-h-[225px] select-none" role="img" aria-label="هرم المعيار والإطار والمنهجية">
-          {/* Layer 1: Standard (Top) */}
-          <g onClick={() => handleSelect(0)} className="cursor-pointer">
-            <rect
-              x="120"
-              y="12"
-              width="280"
-              height="52"
-              rx="12"
-              fill={selected === 0 ? '#18181B' : '#27272A'}
-              stroke={selected === 0 ? '#38BDF8' : '#3F3F46'}
-              strokeWidth={selected === 0 ? '2.4' : '1.4'}
-            />
-            <text x="260" y="33" textAnchor="middle" fill="#38BDF8" fontSize="11.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              STANDARD (WHAT?)
-            </text>
-            <text x="260" y="52" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
-              المعيار القياسي — ISO 21502
-            </text>
-          </g>
-
-          {/* Layer 2: Framework (Middle) */}
-          <g onClick={() => handleSelect(1)} className="cursor-pointer">
-            <rect
-              x="70"
-              y="78"
-              width="380"
-              height="54"
-              rx="12"
-              fill={selected === 1 ? '#18181B' : '#27272A'}
-              stroke={selected === 1 ? '#10B981' : '#3F3F46'}
-              strokeWidth={selected === 1 ? '2.4' : '1.4'}
-            />
-            <text x="260" y="100" textAnchor="middle" fill="#10B981" fontSize="11.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              FRAMEWORK (FLEXIBLE STRUCTURE)
-            </text>
-            <text x="260" y="119" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
-              الإطار المنهجي — Scrum / PMBOK 7
-            </text>
-          </g>
-
-          {/* Layer 3: Methodology (Base) */}
-          <g onClick={() => handleSelect(2)} className="cursor-pointer">
-            <rect
-              x="22"
-              y="146"
-              width="476"
-              height="56"
-              rx="12"
-              fill={selected === 2 ? '#18181B' : '#27272A'}
-              stroke={selected === 2 ? '#A855F7' : '#3F3F46'}
-              strokeWidth={selected === 2 ? '2.4' : '1.4'}
-            />
-            <text x="260" y="169" textAnchor="middle" fill="#A855F7" fontSize="11.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              METHODOLOGY (HOW? STEP-BY-STEP)
-            </text>
-            <text x="260" y="188" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
-              المنهجية التطبيقية — PRINCE2 / العمليات التفصيلية
-            </text>
-          </g>
-
-          {/* Tailoring Pill */}
-          <g onClick={() => handleSelect(3)} className="cursor-pointer">
-            <rect
-              x="165"
-              y="208"
-              width="190"
-              height="22"
-              rx="11"
-              fill={selected === 3 ? '#F59E0B' : '#18181B'}
-              stroke="#F59E0B"
-              strokeWidth="1.5"
-            />
-            <text
-              x="260"
-              y="223"
-              textAnchor="middle"
-              fill={selected === 3 ? '#18181B' : '#F59E0B'}
-              fontSize="10"
-              fontWeight="800"
-            >
-              التكييف التنظيمي (Tailoring)
-            </text>
-          </g>
-        </svg>
-      </div>
-
-      <div className="rounded-lg bg-[#18181B] border border-[#3F3F46] p-3 shrink-0">
-        <div className="text-xs font-black mb-1" style={{ color: active.color }}>
-          <BidiText text={active.title} />
-        </div>
-        <p className="text-xs text-[#F4F4F5] leading-relaxed">
-          <BidiText text={active.desc} />
-        </p>
-      </div>
+export const PmbokVsPrince2VisualCompare: React.FC = () => (
+  <div
+    dir="rtl"
+    className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
+  >
+    <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0">
+      <span className="text-xs sm:text-sm font-black text-[#FFFFFF]">
+        مقارنة بصرية مفتوحة: PMBOK 7 ⇄ PRINCE2
+      </span>
+      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#A855F7]/40 text-[#A855F7]">
+        علاقة تكامل
+      </span>
     </div>
-  );
-};
 
-/**
- * 3. Animated SVG: PMBOK 6th vs 7th Edition Evolution (Slide 8)
- */
-export const PmbokShiftSvg: React.FC<SyncedVisualProps> = ({
-  activeStepIndex = 0,
-  onSelectStep,
-}) => {
-  const [selected, setSelected] = useState<number>(0);
-
-  useEffect(() => {
-    setSelected(activeStepIndex % 4);
-  }, [activeStepIndex]);
-
-  const handleSelect = (idx: number) => {
-    setSelected(idx);
-    onSelectStep?.(idx);
-  };
-
-  const stages = [
-    {
-      title: 'الإصدار السادس (مقاربة العمليات ITTOs)',
-      badge: '49 عملية · 10 مجالات',
-      desc: 'يركز على تسلسل العمليات والمدخلات والأدوات والمخرجات، مما يجعله قوياً في المشاريع التنبؤية الثابتة.',
-      color: '#38BDF8',
-    },
-    {
-      title: 'الإصدار السابع: 12 مبدأً توجيهياً',
-      badge: 'قيادة وسلوك',
-      desc: 'مبادئ شاملة كالإشراف والفريق وأصحاب المصلحة والقيمة والتكييف والتعقيد والمخاطر والمرونة.',
-      color: '#10B981',
-    },
-    {
-      title: 'الإصدار السابع: 8 نطاقات أداء مترابطة',
-      badge: '8 Domains',
-      desc: 'نطاقات تفاعلية تشمل التخطيط والعمل والتسليم والقياس وعدم اليقين بدلاً من العزلة بين المجالات.',
-      color: '#A855F7',
-    },
-    {
-      title: 'الغاية النهائية: نظام تسليم القيمة',
-      badge: 'Value Delivery',
-      desc: 'ربط المشروع بالبرنامج والمحفظة لتحقيق مخرجات تخلق قيمة استراتيجية ومنافع ملموسة.',
-      color: '#F59E0B',
-    },
-  ];
-
-  const active = stages[selected] || stages[0];
-
-  return (
-    <div
-      dir="rtl"
-      className="w-full h-full rounded-xl bg-[#27272A] border border-[#3F3F46] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-md"
-    >
-      <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2 shrink-0 gap-2">
-        <span className="text-xs sm:text-sm font-bold text-[#FFFFFF]">
-          التحول المعماري في دليل PMBOK (الإصدار 6 ◄ 7)
-        </span>
-        <span
-          className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border shrink-0"
-          style={{ color: active.color, borderColor: active.color }}
-        >
-          {active.badge}
-        </span>
+    <div className="flex-1 grid grid-cols-1 sm:grid-cols-11 gap-2.5 items-stretch min-h-0">
+      {/* PMBOK 7 Card */}
+      <div className="sm:col-span-5 rounded-xl bg-[#18181B] border-2 border-[#38BDF8]/70 p-3.5 flex flex-col justify-between gap-2">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-1">
+            <span dir="ltr" className="font-mono text-sm font-black text-[#38BDF8]">PMBOK 7</span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#27272A] text-[#38BDF8]">PMI</span>
+          </div>
+          <div className="text-xs font-black text-[#FFFFFF]">مرجع معرفي ومبدئي للقيمة</div>
+          <ul className="space-y-1.5 text-xs text-[#F4F4F5] pt-1">
+            <li>• 12 مبدأً توجيهياً للقيادة والفريق</li>
+            <li>• 8 نطاقات أداء مترابطة</li>
+            <li>• مرونة عالية بالتكييف (Tailoring)</li>
+          </ul>
+        </div>
+        <div className="rounded-lg bg-[#27272A] border border-[#38BDF8]/40 px-2.5 py-1.5 text-[11px]">
+          <span className="font-black text-[#38BDF8]">مثال واقعي: </span>
+          <span className="text-[#FFFFFF] font-bold">مشاريع NASA وBoeing</span>
+        </div>
       </div>
 
-      <div className="flex-1 min-h-0 flex items-center justify-center">
-        <svg viewBox="0 0 520 226" className="w-full h-auto max-h-[220px] select-none" role="img" aria-label="تطور دليل PMBOK">
-          {/* PMBOK 6 Box (Right in RTL) */}
-          <g onClick={() => handleSelect(0)} className="cursor-pointer">
-            <rect
-              x="344"
-              y="26"
-              width="154"
-              height="168"
-              rx="14"
-              fill={selected === 0 ? '#18181B' : '#27272A'}
-              stroke={selected === 0 ? '#38BDF8' : '#3F3F46'}
-              strokeWidth={selected === 0 ? '2.4' : '1.4'}
-            />
-            <text x="421" y="54" textAnchor="middle" fill="#38BDF8" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              PMBOK 6th
-            </text>
-            <text x="421" y="76" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
-              إدارة قائمة على العمليات
-            </text>
-            <rect x="362" y="92" width="118" height="24" rx="6" fill="#27272A" stroke="#3F3F46" />
-            <text x="421" y="108" textAnchor="middle" fill="#F4F4F5" fontSize="10">
-              5 مجموعات عمليات
-            </text>
-            <rect x="362" y="124" width="118" height="24" rx="6" fill="#27272A" stroke="#3F3F46" />
-            <text x="421" y="140" textAnchor="middle" fill="#F4F4F5" fontSize="10">
-              10 مجالات معرفية
-            </text>
-            <rect x="362" y="156" width="118" height="24" rx="6" fill="#27272A" stroke="#3F3F46" />
-            <text x="421" y="172" textAnchor="middle" fill="#F4F4F5" fontSize="10">
-              49 عملية (ITTOs)
-            </text>
-          </g>
-
-          {/* Animated Transition Arrow (Right to Left) */}
-          <line x1="336" y1="110" x2="294" y2="110" stroke="#F59E0B" strokeWidth="2.5" strokeDasharray="5 4" />
-          <polygon points="292,110 302,104 302,116" fill="#F59E0B" />
-          <circle r="4" fill="#10B981">
-            <animateMotion dur="1.8s" repeatCount="indefinite" path="M 336 110 L 294 110" />
-          </circle>
-
-          {/* PMBOK 7 Container (Left) */}
-          <rect x="18" y="16" width="268" height="194" rx="16" fill="#18181B" stroke="#52525B" strokeWidth="1.6" />
-          <text x="152" y="38" textAnchor="middle" fill="#10B981" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-            PMBOK 7th EDITION (2021)
+      {/* Center Animated SVG Connector */}
+      <div className="sm:col-span-1 flex items-center justify-center py-1">
+        <svg viewBox="0 0 44 120" className="w-10 h-16 sm:h-28 select-none">
+          <line x1="22" y1="18" x2="22" y2="102" stroke="#F59E0B" strokeWidth="2.5" className="animate-svg-flow" />
+          <circle cx="22" cy="60" r="16" fill="#18181B" stroke="#F59E0B" strokeWidth="2" />
+          <text x="22" y="64" textAnchor="middle" fill="#F59E0B" fontSize="11" fontWeight="900">
+            ⇄
           </text>
-
-          {/* 12 Principles */}
-          <g onClick={() => handleSelect(1)} className="cursor-pointer">
-            <rect
-              x="32"
-              y="48"
-              width="240"
-              height="44"
-              rx="10"
-              fill={selected === 1 ? '#27272A' : '#18181B'}
-              stroke={selected === 1 ? '#10B981' : '#3F3F46'}
-              strokeWidth={selected === 1 ? '2.2' : '1.4'}
-            />
-            <text x="152" y="67" textAnchor="middle" fill="#10B981" fontSize="11" fontWeight="800">
-              12 مبدأً توجيهياً لإدارة المشاريع
-            </text>
-            <text x="152" y="83" textAnchor="middle" fill="#D4D4D8" fontSize="9.5">
-              الإشراف · الفريق · القيمة · التكييف · القيادة
-            </text>
-          </g>
-
-          {/* 8 Performance Domains */}
-          <g onClick={() => handleSelect(2)} className="cursor-pointer">
-            <rect
-              x="32"
-              y="100"
-              width="240"
-              height="44"
-              rx="10"
-              fill={selected === 2 ? '#27272A' : '#18181B'}
-              stroke={selected === 2 ? '#A855F7' : '#3F3F46'}
-              strokeWidth={selected === 2 ? '2.2' : '1.4'}
-            />
-            <text x="152" y="119" textAnchor="middle" fill="#A855F7" fontSize="11" fontWeight="800">
-              8 نطاقات أداء تفاعلية متكاملة
-            </text>
-            <text x="152" y="135" textAnchor="middle" fill="#D4D4D8" fontSize="9.5">
-              التخطيط · التسليم · القياس · عدم اليقين
-            </text>
-          </g>
-
-          {/* Value Delivery System */}
-          <g onClick={() => handleSelect(3)} className="cursor-pointer">
-            <rect
-              x="32"
-              y="152"
-              width="240"
-              height="46"
-              rx="10"
-              fill={selected === 3 ? '#F59E0B' : '#27272A'}
-              stroke="#F59E0B"
-              strokeWidth="2"
-            />
-            <text
-              x="152"
-              y="172"
-              textAnchor="middle"
-              fill={selected === 3 ? '#18181B' : '#F59E0B'}
-              fontSize="11.5"
-              fontWeight="800"
-            >
-              نظام تسليم القيمة (Value Delivery)
-            </text>
-            <text
-              x="152"
-              y="189"
-              textAnchor="middle"
-              fill={selected === 3 ? '#18181B' : '#FFFFFF'}
-              fontSize="9.5"
-              fontWeight="700"
-            >
-              التنبؤي + المرن + الهجين في مظلة واحدة
-            </text>
-          </g>
         </svg>
       </div>
 
-      <div className="rounded-lg bg-[#18181B] border border-[#3F3F46] p-3 shrink-0">
-        <div className="text-xs font-black mb-1" style={{ color: active.color }}>
-          <BidiText text={active.title} />
+      {/* PRINCE2 Card */}
+      <div className="sm:col-span-5 rounded-xl bg-[#18181B] border-2 border-[#A855F7]/70 p-3.5 flex flex-col justify-between gap-2">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-1">
+            <span dir="ltr" className="font-mono text-sm font-black text-[#A855F7]">PRINCE2</span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#27272A] text-[#A855F7]">PeopleCert</span>
+          </div>
+          <div className="text-xs font-black text-[#FFFFFF]">منهجية حوكمة ومراحل مضبوطة</div>
+          <ul className="space-y-1.5 text-xs text-[#F4F4F5] pt-1">
+            <li>• مبرر تجاري مستمر (Business Case)</li>
+            <li>• صلاحيات صارمة (Project Board)</li>
+            <li>• الإدارة بالمراحل والاستثناء</li>
+          </ul>
         </div>
-        <p className="text-xs text-[#F4F4F5] leading-relaxed">
-          <BidiText text={active.desc} />
-        </p>
+        <div className="rounded-lg bg-[#27272A] border border-[#A855F7]/40 px-2.5 py-1.5 text-[11px]">
+          <span className="font-black text-[#A855F7]">مثال واقعي: </span>
+          <span className="text-[#FFFFFF] font-bold">المشاريع الحكومية البريطانية</span>
+        </div>
       </div>
     </div>
-  );
-};
+
+    <div className="rounded-xl bg-[#18181B] border border-[#F59E0B]/40 px-3 py-2 text-xs text-[#F4F4F5] text-center shrink-0">
+      <span className="font-black text-[#F59E0B]">قاعدة التكامل: </span>
+      حوكمة وبوابات <bdi dir="ltr" className="font-mono font-bold text-[#A855F7]">PRINCE2</bdi> + مبادئ وأدوات القيمة في{' '}
+      <bdi dir="ltr" className="font-mono font-bold text-[#38BDF8]">PMBOK 7</bdi>.
+    </div>
+  </div>
+);
 
 /**
- * 4. Animated SVG: IPMA Eye of Competence (Slide 11)
+ * SLIDE 6: Chapter 2 Req 2 — IPMA ICB4 Three-Circle / Three-Column Competence Model
  */
-export const IpmaEyeSvg: React.FC<SyncedVisualProps> = ({
-  activeStepIndex = 0,
-  onSelectStep,
-}) => {
-  const [selected, setSelected] = useState<number>(0);
+export const IpmaCompetenceTriadDiagram: React.FC = () => (
+  <div
+    dir="rtl"
+    className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
+  >
+    <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0">
+      <span className="text-xs sm:text-sm font-black text-[#FFFFFF]">
+        مخطط كفاءات IPMA ICB4 الثلاثية (29 عنصر كفاءة)
+      </span>
+      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#10B981]/40 text-[#10B981]">
+        تقييم مدير المشروع
+      </span>
+    </div>
 
-  useEffect(() => {
-    setSelected(activeStepIndex % 4);
-  }, [activeStepIndex]);
+    <div className="flex-1 flex items-center justify-center min-h-0">
+      <svg
+        viewBox="0 0 540 245"
+        className="w-full h-auto max-h-[250px] select-none"
+        role="img"
+        aria-label="مخطط كفاءات IPMA ICB الثلاثة"
+      >
+        {/* Converging animated lines to bottom Manager Hub */}
+        <line x1="445" y1="142" x2="270" y2="196" stroke="#38BDF8" strokeWidth="2.4" className="animate-svg-flow" />
+        <line x1="270" y1="142" x2="270" y2="188" stroke="#10B981" strokeWidth="2.4" className="animate-svg-flow" />
+        <line x1="95" y1="142" x2="270" y2="196" stroke="#A855F7" strokeWidth="2.4" className="animate-svg-flow" />
 
-  const handleSelect = (idx: number) => {
-    setSelected(idx);
-    onSelectStep?.(idx);
-  };
+        {/* Column 1: Technical / Practice */}
+        <rect x="366" y="14" width="158" height="128" rx="16" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
+        <circle cx="445" cy="44" r="18" fill="#27272A" stroke="#38BDF8" strokeWidth="2" />
+        <text x="445" y="49" textAnchor="middle" fill="#38BDF8" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          14
+        </text>
+        <text x="445" y="80" textAnchor="middle" fill="#FFFFFF" fontSize="12.5" fontWeight="800">
+          الكفاءات التقنية
+        </text>
+        <text x="445" y="100" textAnchor="middle" fill="#7DD3FC" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+          Practice
+        </text>
+        <text x="445" y="124" textAnchor="middle" fill="#D4D4D8" fontSize="10.5">
+          النطاق · الزمن · المخاطر
+        </text>
 
-  const parts = [
-    {
-      title: 'بُعد السياق (Perspective — 5 كفاءات)',
-      badge: 'البيئة والاستراتيجية',
-      desc: 'فهم الاستراتيجية، الحوكمة، الامتثال، علاقات السلطة والمصالح، والثقافة والقيم المؤسسية.',
-      color: '#38BDF8',
-    },
-    {
-      title: 'بُعد الأفراد (People — 10 كفاءات)',
-      badge: 'الكفاءات السلوكية',
-      desc: 'القيادة، الذكاء العاطفي، التواصل، التفاوض، إدارة النزاعات، والعمل الجماعي الفعّال.',
-      color: '#10B981',
-    },
-    {
-      title: 'بُعد الممارسة (Practice — 14 كفاءة)',
-      badge: 'الكفاءات الفنية',
-      desc: 'النطاق، الجدول الزمني، التمويل، المخاطر، المشتريات، الجودة، والرقابة على التغيير.',
-      color: '#A855F7',
-    },
-    {
-      title: 'عين الكفاءة الشاملة (IPMA ICB4)',
-      badge: '29 عنصر كفاءة',
-      desc: 'تكامل الأبعاد الثلاثة يمكّن مدير المشروع من رؤية الصورة الكلية وقيادة المشاريع المعقدة.',
-      color: '#F59E0B',
-    },
-  ];
+        {/* Column 2: Behavioral / People */}
+        <rect x="191" y="14" width="158" height="128" rx="16" fill="#18181B" stroke="#10B981" strokeWidth="2.2" />
+        <circle cx="270" cy="44" r="18" fill="#27272A" stroke="#10B981" strokeWidth="2" />
+        <text x="270" y="49" textAnchor="middle" fill="#10B981" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          10
+        </text>
+        <text x="270" y="80" textAnchor="middle" fill="#FFFFFF" fontSize="12.5" fontWeight="800">
+          الكفاءات السلوكية
+        </text>
+        <text x="270" y="100" textAnchor="middle" fill="#6EE7B7" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+          People
+        </text>
+        <text x="270" y="124" textAnchor="middle" fill="#D4D4D8" fontSize="10.5">
+          القيادة · التواصل · التفاوض
+        </text>
 
-  const active = parts[selected] || parts[0];
+        {/* Column 3: Contextual / Perspective */}
+        <rect x="16" y="14" width="158" height="128" rx="16" fill="#18181B" stroke="#A855F7" strokeWidth="2.2" />
+        <circle cx="95" cy="44" r="18" fill="#27272A" stroke="#A855F7" strokeWidth="2" />
+        <text x="95" y="49" textAnchor="middle" fill="#A855F7" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          5
+        </text>
+        <text x="95" y="80" textAnchor="middle" fill="#FFFFFF" fontSize="12.5" fontWeight="800">
+          الكفاءات السياقية
+        </text>
+        <text x="95" y="100" textAnchor="middle" fill="#D8B4FE" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+          Perspective
+        </text>
+        <text x="95" y="124" textAnchor="middle" fill="#D4D4D8" fontSize="10.5">
+          الاستراتيجية · الحوكمة
+        </text>
 
-  return (
-    <div
-      dir="rtl"
-      className="w-full h-full rounded-xl bg-[#27272A] border border-[#3F3F46] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-md"
-    >
-      <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2 shrink-0 gap-2">
-        <span className="text-xs sm:text-sm font-bold text-[#FFFFFF]">
-          نموذج "عين الكفاءة" (IPMA Eye of Competence)
-        </span>
-        <span
-          className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border shrink-0"
-          style={{ color: active.color, borderColor: active.color }}
-        >
-          {active.badge}
-        </span>
-      </div>
+        {/* Bottom Converged Hub: Project Manager Evaluation */}
+        <rect x="108" y="184" width="324" height="50" rx="14" fill="#18181B" stroke="#F59E0B" strokeWidth="2.4" />
+        <text x="270" y="206" textAnchor="middle" fill="#F59E0B" fontSize="12.5" fontWeight="800">
+          تقييم كفاءة "مدير المشروع" نفسه (ليس المشروع فقط)
+        </text>
+        <text x="270" y="224" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
+          IPMA 4-Level Certification: Level D ◄ C ◄ B ◄ A
+        </text>
+      </svg>
+    </div>
+  </div>
+);
 
-      <div className="flex-1 min-h-0 flex items-center justify-center">
-        <svg viewBox="0 0 520 226" className="w-full h-auto max-h-[220px] select-none" role="img" aria-label="عين الكفاءة IPMA">
-          {/* Outer Eye Shape */}
-          <path
-            d="M 40 113 Q 260 12 480 113 Q 260 214 40 113 Z"
-            fill="#18181B"
-            stroke="#52525B"
-            strokeWidth="2.5"
+/**
+ * SLIDE 7: Chapter 3 Req 1 — ISO 21500 -> ISO 21502 Evolution Flow
+ */
+export const IsoEvolutionFlowDiagram: React.FC = () => (
+  <div
+    dir="rtl"
+    className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
+  >
+    <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0">
+      <span className="text-xs sm:text-sm font-black text-[#FFFFFF]">
+        مخطط التطور المعياري: ISO 21500 ◄ ISO 21502
+      </span>
+      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#F59E0B]/40 text-[#F59E0B]">
+        من العمليات إلى الممارسات
+      </span>
+    </div>
+
+    <div className="flex-1 flex items-center justify-center min-h-0">
+      <svg
+        viewBox="0 0 540 235"
+        className="w-full h-auto max-h-[245px] select-none"
+        role="img"
+        aria-label="تطور ISO 21500 إلى ISO 21502"
+      >
+        {/* Right Box: ISO 21500 */}
+        <rect x="316" y="24" width="206" height="186" rx="16" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
+        <text x="419" y="54" textAnchor="middle" fill="#38BDF8" fontSize="13.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          ISO 21500 (2012 / 2021)
+        </text>
+        <text x="419" y="76" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
+          العمليات والمظلة المفاهيمية
+        </text>
+        <rect x="334" y="92" width="170" height="28" rx="7" fill="#27272A" />
+        <text x="419" y="110" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
+          توحيد المصطلحات الدولية
+        </text>
+        <rect x="334" y="128" width="170" height="28" rx="7" fill="#27272A" />
+        <text x="419" y="146" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
+          سياق المحافظ والبرامج والمشاريع
+        </text>
+        <rect x="334" y="164" width="170" height="28" rx="7" fill="#27272A" />
+        <text x="419" y="182" textAnchor="middle" fill="#7DD3FC" fontSize="10.5">
+          وثيقة مظلة شاملة (2021)
+        </text>
+
+        {/* Animated Evolution Arrow */}
+        <line x1="308" y1="117" x2="242" y2="117" stroke="#F59E0B" strokeWidth="3.5" className="animate-svg-flow" />
+        <polygon points="236,117 250,108 250,126" fill="#F59E0B" />
+        <circle r="5" fill="#F59E0B">
+          <animateMotion dur="1.7s" repeatCount="indefinite" path="M 308 117 L 238 117" />
+        </circle>
+        <text x="275" y="100" textAnchor="middle" fill="#F59E0B" fontSize="10.5" fontWeight="800">
+          نقلة 2020
+        </text>
+
+        {/* Left Box: ISO 21502 */}
+        <rect x="18" y="24" width="214" height="186" rx="16" fill="#18181B" stroke="#F59E0B" strokeWidth="2.6" />
+        <text x="125" y="54" textAnchor="middle" fill="#F59E0B" fontSize="13.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          ISO 21502 (2020)
+        </text>
+        <text x="125" y="76" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
+          الممارسات المتكاملة والحوكمة
+        </text>
+        <rect x="34" y="92" width="182" height="28" rx="7" fill="#27272A" stroke="#F59E0B" strokeOpacity="0.4" />
+        <text x="125" y="110" textAnchor="middle" fill="#FFFFFF" fontSize="10.5">
+          17 ممارسة إدارية مرنة ومتكاملة
+        </text>
+        <rect x="34" y="128" width="182" height="28" rx="7" fill="#27272A" stroke="#10B981" strokeOpacity="0.4" />
+        <text x="125" y="146" textAnchor="middle" fill="#FFFFFF" fontSize="10.5">
+          أدوار واضحة (الراعي والمدير)
+        </text>
+        <rect x="34" y="164" width="182" height="28" rx="7" fill="#27272A" stroke="#38BDF8" strokeOpacity="0.4" />
+        <text x="125" y="182" textAnchor="middle" fill="#6EE7B7" fontSize="10.5" fontWeight="700">
+          التركيز على المنافع + Agile
+        </text>
+      </svg>
+    </div>
+  </div>
+);
+
+/**
+ * SLIDE 8: Chapter 3 Req 2 — Auto-Animated Scrum Circular Loop + Spotify/Microsoft
+ */
+export const ScrumAutoCycleDiagram: React.FC = () => (
+  <div
+    dir="rtl"
+    className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
+  >
+    <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0">
+      <span className="text-xs sm:text-sm font-black text-[#FFFFFF]">
+        دورة إطار Scrum التلقائية نحو تقديم القيمة
+      </span>
+      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#10B981]/40 text-[#10B981]">
+        Spotify · Microsoft
+      </span>
+    </div>
+
+    <div className="flex-1 flex items-center justify-center min-h-0">
+      <svg
+        viewBox="0 0 540 230"
+        className="w-full h-auto max-h-[240px] select-none"
+        role="img"
+        aria-label="دورة Scrum الدائرية المتحركة"
+      >
+        {/* Product Backlog (Right) */}
+        <rect x="394" y="54" width="132" height="124" rx="14" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
+        <text x="460" y="80" textAnchor="middle" fill="#38BDF8" fontSize="11.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          Product Backlog
+        </text>
+        <text x="460" y="99" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontWeight="700">
+          مالك المنتج (PO)
+        </text>
+        <rect x="412" y="112" width="96" height="14" rx="4" fill="#38BDF8" fillOpacity="0.3" />
+        <rect x="412" y="132" width="96" height="14" rx="4" fill="#38BDF8" fillOpacity="0.2" />
+        <rect x="412" y="152" width="96" height="14" rx="4" fill="#38BDF8" fillOpacity="0.12" />
+
+        {/* Arrow Backlog -> Sprint */}
+        <line x1="390" y1="118" x2="352" y2="118" stroke="#38BDF8" strokeWidth="2.8" className="animate-svg-flow" />
+        <polygon points="348,118 358,112 358,124" fill="#38BDF8" />
+
+        {/* Center Rotating Sprint Circle */}
+        <circle cx="268" cy="122" r="76" fill="#18181B" stroke="#10B981" strokeWidth="3" className="animate-svg-flow" />
+        <circle r="5.5" fill="#10B981">
+          <animateMotion
+            dur="3.2s"
+            repeatCount="indefinite"
+            path="M 344 122 A 76 76 0 1 1 343.9 121"
           />
+        </circle>
+        <text x="268" y="110" textAnchor="middle" fill="#10B981" fontSize="15" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          SPRINT
+        </text>
+        <text x="268" y="131" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
+          1 – 4 أسابيع
+        </text>
+        <text x="268" y="150" textAnchor="middle" fill="#D4D4D8" fontSize="10">
+          تطوير + اختبار مستمر
+        </text>
 
-          {/* Orbit Ring */}
-          <circle cx="260" cy="113" r="68" fill="none" stroke="#3F3F46" strokeWidth="1.5" strokeDasharray="4 4" />
+        {/* Top Daily Scrum Orbit */}
+        <circle cx="268" cy="34" r="24" fill="#18181B" stroke="#F59E0B" strokeWidth="2.2" />
+        <text x="268" y="31" textAnchor="middle" fill="#F59E0B" fontSize="9.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          Daily
+        </text>
+        <text x="268" y="44" textAnchor="middle" fill="#FFFFFF" fontSize="9" fontWeight="700">
+          15 د
+        </text>
 
-          {/* Perspective (Top) */}
-          <g onClick={() => handleSelect(0)} className="cursor-pointer">
-            <rect
-              x="185"
-              y="22"
-              width="150"
-              height="40"
-              rx="10"
-              fill={selected === 0 ? '#18181B' : '#27272A'}
-              stroke={selected === 0 ? '#38BDF8' : '#3F3F46'}
-              strokeWidth={selected === 0 ? '2.2' : '1.4'}
-            />
-            <text x="260" y="39" textAnchor="middle" fill="#38BDF8" fontSize="11" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              PERSPECTIVE (5)
-            </text>
-            <text x="260" y="54" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700">
-              السياق والاستراتيجية
-            </text>
-          </g>
+        {/* Arrow Sprint -> Increment */}
+        <line x1="188" y1="118" x2="152" y2="118" stroke="#F59E0B" strokeWidth="2.8" className="animate-svg-flow" />
+        <polygon points="148,118 158,112 158,124" fill="#F59E0B" />
 
-          {/* People (Right) */}
-          <g onClick={() => handleSelect(1)} className="cursor-pointer">
-            <rect
-              x="355"
-              y="92"
-              width="142"
-              height="44"
-              rx="10"
-              fill={selected === 1 ? '#18181B' : '#27272A'}
-              stroke={selected === 1 ? '#10B981' : '#3F3F46'}
-              strokeWidth={selected === 1 ? '2.2' : '1.4'}
-            />
-            <text x="426" y="110" textAnchor="middle" fill="#10B981" fontSize="11" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              PEOPLE (10)
-            </text>
-            <text x="426" y="127" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700">
-              المهارات السلوكية
-            </text>
-          </g>
-
-          {/* Practice (Left) */}
-          <g onClick={() => handleSelect(2)} className="cursor-pointer">
-            <rect
-              x="23"
-              y="92"
-              width="142"
-              height="44"
-              rx="10"
-              fill={selected === 2 ? '#18181B' : '#27272A'}
-              stroke={selected === 2 ? '#A855F7' : '#3F3F46'}
-              strokeWidth={selected === 2 ? '2.2' : '1.4'}
-            />
-            <text x="94" y="110" textAnchor="middle" fill="#A855F7" fontSize="11" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              PRACTICE (14)
-            </text>
-            <text x="94" y="127" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700">
-              الممارسة الفنية
-            </text>
-          </g>
-
-          {/* Center Pupil: ICB4 */}
-          <g onClick={() => handleSelect(3)} className="cursor-pointer">
-            <circle
-              cx="260"
-              cy="128"
-              r="38"
-              fill={selected === 3 ? '#F59E0B' : '#27272A'}
-              stroke="#F59E0B"
-              strokeWidth="2.4"
-            />
-            <text
-              x="260"
-              y="125"
-              textAnchor="middle"
-              fill={selected === 3 ? '#18181B' : '#F59E0B'}
-              fontSize="12"
-              fontWeight="800"
-              fontFamily="IBM Plex Mono, monospace"
-            >
-              ICB 4.0
-            </text>
-            <text
-              x="260"
-              y="141"
-              textAnchor="middle"
-              fill={selected === 3 ? '#18181B' : '#FFFFFF'}
-              fontSize="9.5"
-              fontWeight="700"
-            >
-              كفاءة المدير
-            </text>
-          </g>
-        </svg>
-      </div>
-
-      <div className="rounded-lg bg-[#18181B] border border-[#3F3F46] p-3 shrink-0">
-        <div className="text-xs font-black mb-1" style={{ color: active.color }}>
-          <BidiText text={active.title} />
-        </div>
-        <p className="text-xs text-[#F4F4F5] leading-relaxed">
-          <BidiText text={active.desc} />
-        </p>
-      </div>
+        {/* Increment (Left) */}
+        <rect x="14" y="54" width="132" height="124" rx="14" fill="#18181B" stroke="#F59E0B" strokeWidth="2.4" />
+        <text x="80" y="82" textAnchor="middle" fill="#F59E0B" fontSize="11.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          Increment
+        </text>
+        <text x="80" y="104" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
+          منتج قابل للتسليم
+        </text>
+        <rect x="26" y="118" width="108" height="22" rx="6" fill="#27272A" />
+        <text x="80" y="133" textAnchor="middle" fill="#F4F4F5" fontSize="10">
+          مراجعة العميل (Review)
+        </text>
+        <rect x="26" y="146" width="108" height="22" rx="6" fill="#27272A" />
+        <text x="80" y="161" textAnchor="middle" fill="#6EE7B7" fontSize="10">
+          تحسين (Retrospective)
+        </text>
+      </svg>
     </div>
-  );
-};
+
+    <div className="rounded-xl bg-[#18181B] border border-[#10B981]/40 px-3 py-2 text-xs text-[#F4F4F5] shrink-0">
+      <span className="font-black text-[#10B981]">مثال واقعي: </span>
+      توظّف <bdi dir="ltr" className="font-mono font-bold text-[#FFFFFF]">Spotify</bdi> و
+      <bdi dir="ltr" className="font-mono font-bold text-[#FFFFFF]">Microsoft</bdi> هذه الدورة لإطلاق ميزات مستمرة كل أسبوعين.
+    </div>
+  </div>
+);
 
 /**
- * 5. Animated SVG: Scrum Sprint Cycle (Slide 16)
+ * SLIDE 9: Siemens Case Study (1/4) — Global Dispersion -> PM@Siemens -> Operational Efficiency
  */
-export const ScrumSprintLoopSvg: React.FC<SyncedVisualProps> = ({
-  activeStepIndex = 0,
-  onSelectStep,
-}) => {
-  const [selected, setSelected] = useState<number>(0);
+export const SiemensChallengeFlowDiagram: React.FC = () => (
+  <div
+    dir="rtl"
+    className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
+  >
+    <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0">
+      <span className="text-xs sm:text-sm font-black text-[#FFFFFF]">
+        مسار التحول في Siemens: من التشتت العالمي إلى PM@Siemens
+      </span>
+      <span dir="ltr" className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#38BDF8]/40 text-[#38BDF8]">
+        +190 Countries
+      </span>
+    </div>
 
-  useEffect(() => {
-    setSelected(activeStepIndex % 4);
-  }, [activeStepIndex]);
+    <div className="flex-1 flex items-center justify-center min-h-0">
+      <svg
+        viewBox="0 0 540 240"
+        className="w-full h-auto max-h-[250px] select-none"
+        role="img"
+        aria-label="مخطط تشتت عالمي إلى مرجعية PM@Siemens وكفاءة تشغيلية"
+      >
+        {/* 1. Global Dispersion */}
+        <rect x="372" y="42" width="152" height="156" rx="16" fill="#18181B" stroke="#EF4444" strokeWidth="2.2" />
+        <text x="448" y="72" textAnchor="middle" fill="#EF4444" fontSize="13" fontWeight="800">
+          تشتت عالمي
+        </text>
+        <text x="448" y="100" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
+          أكثر من 190 دولة
+        </text>
+        <text x="448" y="126" textAnchor="middle" fill="#D4D4D8" fontSize="10.5">
+          آلاف المشاريع المتوازية
+        </text>
+        <text x="448" y="148" textAnchor="middle" fill="#D4D4D8" fontSize="10.5">
+          تباين التقارير والأساليب
+        </text>
+        <text x="448" y="176" textAnchor="middle" fill="#FCA5A5" fontSize="10" fontWeight="700">
+          صعوبة الرقابة الموحدة
+        </text>
 
-  const handleSelect = (idx: number) => {
-    setSelected(idx);
-    onSelectStep?.(idx);
-  };
+        <line x1="368" y1="120" x2="342" y2="120" stroke="#38BDF8" strokeWidth="3" className="animate-svg-flow" />
+        <polygon points="338,120 349,113 349,127" fill="#38BDF8" />
+        <circle r="4.5" fill="#38BDF8">
+          <animateMotion dur="1.7s" repeatCount="indefinite" path="M 368 120 L 340 120" />
+        </circle>
 
-  const nodes = [
+        {/* 2. PM@Siemens */}
+        <rect x="192" y="30" width="146" height="180" rx="16" fill="#18181B" stroke="#38BDF8" strokeWidth="2.6" />
+        <text x="265" y="64" textAnchor="middle" fill="#38BDF8" fontSize="13.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          PM@Siemens
+        </text>
+        <text x="265" y="88" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
+          مرجعية داخلية موحدة
+        </text>
+        <rect x="208" y="104" width="114" height="24" rx="6" fill="#27272A" />
+        <text x="265" y="120" textAnchor="middle" fill="#F4F4F5" fontSize="10">
+          لغة ومصطلحات واحدة
+        </text>
+        <rect x="208" y="136" width="114" height="24" rx="6" fill="#27272A" />
+        <text x="265" y="152" textAnchor="middle" fill="#F4F4F5" fontSize="10">
+          معايير دولية مكيّفة
+        </text>
+        <text x="265" y="190" textAnchor="middle" fill="#7DD3FC" fontSize="10" fontWeight="700">
+          إطار مؤسسي عابر للفروع
+        </text>
+
+        <line x1="188" y1="120" x2="162" y2="120" stroke="#10B981" strokeWidth="3" className="animate-svg-flow" />
+        <polygon points="158,120 169,113 169,127" fill="#10B981" />
+        <circle r="4.5" fill="#10B981">
+          <animateMotion dur="1.7s" begin="0.5s" repeatCount="indefinite" path="M 188 120 L 160 120" />
+        </circle>
+
+        {/* 3. Operational Efficiency */}
+        <rect x="16" y="42" width="142" height="156" rx="16" fill="#18181B" stroke="#10B981" strokeWidth="2.4" />
+        <text x="87" y="72" textAnchor="middle" fill="#10B981" fontSize="13" fontWeight="800">
+          كفاءة تشغيلية
+        </text>
+        <text x="87" y="102" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
+          • تنسيق فوري بين الدول
+        </text>
+        <text x="87" y="126" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
+          • تقارير قياسية شفافة
+        </text>
+        <text x="87" y="150" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
+          • تقليص المخاطر والهدر
+        </text>
+        <text x="87" y="176" textAnchor="middle" fill="#6EE7B7" fontSize="10" fontWeight="700">
+          نجاح قابل للتكرار
+        </text>
+      </svg>
+    </div>
+  </div>
+);
+
+/**
+ * SLIDE 10: Siemens Case Study (2/4) — Structural Diagram: PMBOK + PRINCE2 + IPMA ICB -> PM@Siemens
+ */
+export const SiemensTriadArchitectureDiagram: React.FC = () => (
+  <div
+    dir="rtl"
+    className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
+  >
+    <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0">
+      <span className="text-xs sm:text-sm font-black text-[#FFFFFF]">
+        الهيكل التطبيقي لتكامل المرجعيات الثلاث داخل Siemens
+      </span>
+      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#A855F7]/40 text-[#A855F7]">
+        إسقاط المبحث 2
+      </span>
+    </div>
+
+    <div className="flex-1 flex items-center justify-center min-h-0">
+      <svg
+        viewBox="0 0 540 245"
+        className="w-full h-auto max-h-[255px] select-none"
+        role="img"
+        aria-label="ربط PMBOK وPRINCE2 وIPMA بنموذج PM@Siemens"
+      >
+        {/* Row 1: PMBOK */}
+        <rect x="348" y="14" width="176" height="62" rx="12" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
+        <text x="436" y="38" textAnchor="middle" fill="#38BDF8" fontSize="12.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          PMBOK (PMI)
+        </text>
+        <text x="436" y="60" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontWeight="700">
+          النطاق · المخاطر · القيمة
+        </text>
+        <line x1="344" y1="45" x2="188" y2="112" stroke="#38BDF8" strokeWidth="2.4" className="animate-svg-flow" />
+
+        {/* Row 2: PRINCE2 */}
+        <rect x="348" y="92" width="176" height="62" rx="12" fill="#18181B" stroke="#A855F7" strokeWidth="2.2" />
+        <text x="436" y="116" textAnchor="middle" fill="#A855F7" fontSize="12.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          PRINCE2
+        </text>
+        <text x="436" y="138" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontWeight="700">
+          Quality Gates + Business Case
+        </text>
+        <line x1="344" y1="123" x2="188" y2="123" stroke="#A855F7" strokeWidth="2.6" className="animate-svg-flow" />
+
+        {/* Row 3: IPMA ICB */}
+        <rect x="348" y="170" width="176" height="62" rx="12" fill="#18181B" stroke="#10B981" strokeWidth="2.2" />
+        <text x="436" y="194" textAnchor="middle" fill="#10B981" fontSize="12.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          IPMA ICB
+        </text>
+        <text x="436" y="216" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontWeight="700">
+          تصنيف وتأهيل المديرين
+        </text>
+        <line x1="344" y1="201" x2="188" y2="134" stroke="#10B981" strokeWidth="2.4" className="animate-svg-flow" />
+
+        {/* Animated Pulses */}
+        <circle r="4" fill="#38BDF8">
+          <animateMotion dur="2s" repeatCount="indefinite" path="M 344 45 L 188 112" />
+        </circle>
+        <circle r="4" fill="#A855F7">
+          <animateMotion dur="1.8s" begin="0.3s" repeatCount="indefinite" path="M 344 123 L 188 123" />
+        </circle>
+        <circle r="4" fill="#10B981">
+          <animateMotion dur="2s" begin="0.6s" repeatCount="indefinite" path="M 344 201 L 188 134" />
+        </circle>
+
+        {/* Left Converged Core: PM@Siemens */}
+        <rect x="16" y="54" width="168" height="138" rx="18" fill="#18181B" stroke="#F59E0B" strokeWidth="2.8" />
+        <text x="100" y="92" textAnchor="middle" fill="#F59E0B" fontSize="14.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          PM@Siemens
+        </text>
+        <text x="100" y="118" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
+          منظومة متكاملة
+        </text>
+        <text x="100" y="142" textAnchor="middle" fill="#D4D4D8" fontSize="10">
+          ضبط النطاق + بوابات القرار
+        </text>
+        <text x="100" y="162" textAnchor="middle" fill="#6EE7B7" fontSize="10" fontWeight="700">
+          + مدير مؤهل لكل درجة تعقيد
+        </text>
+      </svg>
+    </div>
+  </div>
+);
+
+/**
+ * SLIDE 11: Siemens Case Study (3/4) — Dual Layer Hybrid Diagram: ISO 21502 + Scrum (Digital Industries)
+ */
+export const SiemensHybridDualDiagram: React.FC = () => (
+  <div
+    dir="rtl"
+    className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
+  >
+    <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0">
+      <span className="text-xs sm:text-sm font-black text-[#FFFFFF]">
+        المخطط الهجين المزدوج في Siemens Digital Industries
+      </span>
+      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#10B981]/40 text-[#10B981]">
+        إسقاط المبحث 3
+      </span>
+    </div>
+
+    <div className="flex-1 flex items-center justify-center min-h-0">
+      <svg
+        viewBox="0 0 540 245"
+        className="w-full h-auto max-h-[255px] select-none"
+        role="img"
+        aria-label="الدمج الهجين بين ISO 21502 وScrum في سيمنز"
+      >
+        {/* Top Layer: ISO 21500 / 21502 Global Governance */}
+        <rect x="18" y="14" width="504" height="86" rx="16" fill="#18181B" stroke="#F59E0B" strokeWidth="2.5" />
+        <text x="270" y="42" textAnchor="middle" fill="#F59E0B" fontSize="13.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          ISO 21500 / ISO 21502 — طبقة الحوكمة العالمية
+        </text>
+        <text x="270" y="66" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
+          توحيد معايير الحوكمة، بوابات التمويل، وتقارير الأداء بين جميع الفروع العالمية
+        </text>
+        <text x="270" y="86" textAnchor="middle" fill="#FCD34D" fontSize="10">
+          شفافية استراتيجية · ضبط المخاطر · قياس المنافع (Benefits)
+        </text>
+
+        {/* Animated Bidirectional Sync Connectors */}
+        <line x1="185" y1="102" x2="185" y2="140" stroke="#38BDF8" strokeWidth="2.8" className="animate-svg-flow" />
+        <polygon points="185,144 179,134 191,134" fill="#38BDF8" />
+        <text x="122" y="125" textAnchor="middle" fill="#38BDF8" fontSize="10" fontWeight="700">
+          أولويات وحوكمة
+        </text>
+
+        <line x1="355" y1="142" x2="355" y2="104" stroke="#10B981" strokeWidth="2.8" className="animate-svg-flow" />
+        <polygon points="355,100 349,110 361,110" fill="#10B981" />
+        <text x="424" y="125" textAnchor="middle" fill="#10B981" fontSize="10" fontWeight="700">
+          إصدارات وتقارير تقدم
+        </text>
+
+        {/* Bottom Layer: Scrum inside Siemens Digital Industries */}
+        <rect x="18" y="146" width="504" height="88" rx="16" fill="#18181B" stroke="#10B981" strokeWidth="2.5" />
+        <text x="270" y="174" textAnchor="middle" fill="#10B981" fontSize="13.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          Scrum المرن — قسم Siemens Digital Industries
+        </text>
+        <text x="270" y="198" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
+          تطوير البرمجيات الصناعية والمنصات الرقمية بسباقات قصيرة وتكيف سريع مع العملاء
+        </text>
+        <text x="270" y="218" textAnchor="middle" fill="#6EE7B7" fontSize="10">
+          Product Backlog ◄ Sprints (2 أسابيع) ◄ إطلاق رقمي متسارع
+        </text>
+      </svg>
+    </div>
+  </div>
+);
+
+/**
+ * SLIDE 14: Conclusion — 3 Open Practical Recommendations Panel
+ */
+export const ConclusionRecommendationsPanel: React.FC = () => {
+  const recs = [
     {
-      title: 'Product Backlog ومالك المنتج (Product Owner)',
-      badge: 'ترتيب الأولويات',
-      desc: 'قائمة حية مرتبة حسب القيمة التجارية يديرها مالك المنتج لتوجيه كل سباق نحو الأثر الأعلى.',
+      num: '01',
+      title: 'التكييف الواعي (Tailoring) لا النسخ الحرفي',
+      desc: 'اختيار الأدوات والوثائق على قدر حجم المشروع ومخاطرته لمنع البيروقراطية الثقيلة.',
       color: '#38BDF8',
     },
     {
-      title: 'تيسير السباق وإزالة العوائق (Scrum Master)',
-      badge: 'Daily Scrum · 15m',
-      desc: 'يحمي الفريق ويضمن شفافية الاجتماع اليومي وتطبيق مبادئ Scrum بكفاءة عالية.',
+      num: '02',
+      title: 'الاستثمار في كفاءات القائد (IPMA ICB)',
+      desc: 'تأهيل وتصنيف مديري المشاريع سلوكياً وسياقياً وليس بالاقتصار على الأدوات الفنية فقط.',
       color: '#10B981',
     },
     {
-      title: 'سباق التطوير وبناء الزيادة (Sprint 2 Weeks)',
-      badge: 'Increment جاهز',
-      desc: 'فريق المطورين يحول عناصر Sprint Backlog إلى نسخة منتج مختبرة وقابلة للإطلاق الفوري.',
-      color: '#A855F7',
-    },
-    {
-      title: 'المراجعة والاسترجاع (Review & Retrospective)',
-      badge: 'فحص وتكييف',
-      desc: 'عرض المنجز لأصحاب المصلحة في Review، وتحسين طريقة عمل الفريق للسباق القادم في Retrospective.',
+      num: '03',
+      title: 'اعتماد النموذج الهجين (ISO + Scrum)',
+      desc: 'الجمع بين حوكمة ISO 21502 وبوابات القرار مع مرونة فرق Scrum في المشاريع الرقمية.',
       color: '#F59E0B',
     },
   ];
 
-  const active = nodes[selected] || nodes[0];
-
   return (
     <div
       dir="rtl"
-      className="w-full h-full rounded-xl bg-[#27272A] border border-[#3F3F46] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-md"
+      className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
     >
-      <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2 shrink-0 gap-2">
-        <span className="text-xs sm:text-sm font-bold text-[#FFFFFF]">
-          دورة إطار Scrum التفاعلية (Sprint Loop)
+      <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0">
+        <span className="text-xs sm:text-sm font-black text-[#FFFFFF] flex items-center gap-2">
+          <Award className="w-4 h-4 text-[#F59E0B]" />
+          3 توصيات عملية للمؤسسات والمديرين
         </span>
-        <span
-          className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border shrink-0"
-          style={{ color: active.color, borderColor: active.color }}
-        >
-          {active.badge}
+        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#10B981]/40 text-[#10B981]">
+          خارطة تطبيقية
         </span>
       </div>
 
-      <div className="flex-1 min-h-0 flex items-center justify-center">
-        <svg viewBox="0 0 520 226" className="w-full h-auto max-h-[220px] select-none" role="img" aria-label="دورة Scrum">
-          {/* Product Backlog (Right) */}
-          <g onClick={() => handleSelect(0)} className="cursor-pointer">
-            <rect
-              x="386"
-              y="48"
-              width="120"
-              height="124"
-              rx="12"
-              fill={selected === 0 ? '#18181B' : '#27272A'}
-              stroke={selected === 0 ? '#38BDF8' : '#3F3F46'}
-              strokeWidth={selected === 0 ? '2.4' : '1.4'}
-            />
-            <text x="446" y="72" textAnchor="middle" fill="#38BDF8" fontSize="10.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              BACKLOG
-            </text>
-            <text x="446" y="90" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700">
-              Product Owner
-            </text>
-            <rect x="402" y="102" width="88" height="14" rx="4" fill="#38BDF8" fillOpacity="0.25" />
-            <rect x="402" y="122" width="88" height="14" rx="4" fill="#38BDF8" fillOpacity="0.18" />
-            <rect x="402" y="142" width="88" height="14" rx="4" fill="#38BDF8" fillOpacity="0.12" />
-          </g>
-
-          {/* Flow Arrow into Sprint */}
-          <line x1="384" y1="112" x2="342" y2="112" stroke="#38BDF8" strokeWidth="2.2" strokeDasharray="4 3" />
-
-          {/* Main Sprint Circle (Center) */}
-          <g onClick={() => handleSelect(2)} className="cursor-pointer">
-            <circle
-              cx="256"
-              cy="118"
-              r="76"
-              fill="#18181B"
-              stroke={selected === 2 ? '#A855F7' : '#52525B'}
-              strokeWidth={selected === 2 ? '3' : '2'}
-              strokeDasharray="10 5"
-            />
-            <circle r="5" fill="#A855F7">
-              <animateMotion
-                dur="3.6s"
-                repeatCount="indefinite"
-                path="M 332 118 A 76 76 0 1 1 331.9 117"
-              />
-            </circle>
-            <text x="256" y="108" textAnchor="middle" fill="#A855F7" fontSize="13" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              SPRINT
-            </text>
-            <text x="256" y="127" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
-              1 – 4 أسابيع
-            </text>
-            <text x="256" y="145" textAnchor="middle" fill="#D4D4D8" fontSize="9.5">
-              فريق المطورين
-            </text>
-          </g>
-
-          {/* Daily Scrum Orbit (Top) */}
-          <g onClick={() => handleSelect(1)} className="cursor-pointer">
-            <circle
-              cx="256"
-              cy="32"
-              r="24"
-              fill={selected === 1 ? '#10B981' : '#27272A'}
-              stroke="#10B981"
-              strokeWidth="2"
-            />
-            <text
-              x="256"
-              y="30"
-              textAnchor="middle"
-              fill={selected === 1 ? '#18181B' : '#10B981'}
-              fontSize="8.5"
-              fontWeight="800"
-              fontFamily="IBM Plex Mono, monospace"
-            >
-              24h
-            </text>
-            <text
-              x="256"
-              y="42"
-              textAnchor="middle"
-              fill={selected === 1 ? '#18181B' : '#FFFFFF'}
-              fontSize="8.5"
-              fontWeight="700"
-            >
-              يومي
-            </text>
-          </g>
-
-          {/* Flow Arrow out to Increment */}
-          <line x1="178" y1="112" x2="136" y2="112" stroke="#F59E0B" strokeWidth="2.2" strokeDasharray="4 3" />
-
-          {/* Increment + Review/Retro (Left) */}
-          <g onClick={() => handleSelect(3)} className="cursor-pointer">
-            <rect
-              x="14"
-              y="48"
-              width="120"
-              height="124"
-              rx="12"
-              fill={selected === 3 ? '#18181B' : '#27272A'}
-              stroke={selected === 3 ? '#F59E0B' : '#3F3F46'}
-              strokeWidth={selected === 3 ? '2.4' : '1.4'}
-            />
-            <text x="74" y="74" textAnchor="middle" fill="#F59E0B" fontSize="10.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              INCREMENT
-            </text>
-            <text x="74" y="96" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700">
-              نسخة قابلة للإطلاق
-            </text>
-            <rect x="24" y="110" width="100" height="22" rx="6" fill="#27272A" stroke="#3F3F46" />
-            <text x="74" y="124" textAnchor="middle" fill="#F4F4F5" fontSize="9.5">
-              Sprint Review
-            </text>
-            <rect x="24" y="138" width="100" height="22" rx="6" fill="#27272A" stroke="#3F3F46" />
-            <text x="74" y="152" textAnchor="middle" fill="#F4F4F5" fontSize="9.5">
-              Retrospective
-            </text>
-          </g>
-        </svg>
-      </div>
-
-      <div className="rounded-lg bg-[#18181B] border border-[#3F3F46] p-3 shrink-0">
-        <div className="text-xs font-black mb-1" style={{ color: active.color }}>
-          <BidiText text={active.title} />
-        </div>
-        <p className="text-xs text-[#F4F4F5] leading-relaxed">
-          <BidiText text={active.desc} />
-        </p>
-      </div>
-    </div>
-  );
-};
-
-/**
- * 6. Animated SVG: Hybrid Case Study Architecture (Slide 20)
- */
-export const HybridCasePipelineSvg: React.FC<SyncedVisualProps> = ({
-  activeStepIndex = 0,
-  onSelectStep,
-}) => {
-  const [selected, setSelected] = useState<number>(0);
-
-  useEffect(() => {
-    setSelected(activeStepIndex % 4);
-  }, [activeStepIndex]);
-
-  const handleSelect = (idx: number) => {
-    setSelected(idx);
-    onSelectStep?.(idx);
-  };
-
-  const info = [
-    {
-      title: '1. ترتيب الأولويات بيد Product Owner',
-      badge: 'MVP أولاً',
-      desc: 'تم تصفية 64 مطلباً عشوائياً وإعادة ترتيبها في Product Backlog حسب أعلى قيمة للمستخدم.',
-      color: '#38BDF8',
-    },
-    {
-      title: '2. سباقات قصيرة لمدة أسبوعين (Sprints)',
-      badge: 'تسليم متكرر',
-      desc: 'كل أسبوعين تُسلّم وحدة عاملة ومختبرة (التسجيل، الدفع، لوحة الدورات، التقارير).',
-      color: '#10B981',
-    },
-    {
-      title: '3. مظلة الحوكمة ISO 21502 + PMBOK 7',
-      badge: 'رقابة بدون بيروقراطية',
-      desc: 'يراقب مجلس المشروع الميزانية والمخاطر عبر بوابات المراحل دون التدخل اليومي في الفريق.',
-      color: '#A855F7',
-    },
-    {
-      title: '4. التحسين المستمر وجودة الإطلاق',
-      badge: 'Retrospective + DoD',
-      desc: 'ارتفعت سرعة الإنجاز 38% وانخفضت الأعطال الحرجة بعد اعتماد تعريف التمام والاختبار الآلي.',
-      color: '#F59E0B',
-    },
-  ];
-
-  const active = info[selected] || info[0];
-
-  return (
-    <div
-      dir="rtl"
-      className="w-full h-full rounded-xl bg-[#27272A] border border-[#3F3F46] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-md"
-    >
-      <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2 shrink-0 gap-2">
-        <span className="text-xs sm:text-sm font-bold text-[#FFFFFF]">
-          معمارية الحل الهجين في المنصة الرقمية
-        </span>
-        <span
-          className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border shrink-0"
-          style={{ color: active.color, borderColor: active.color }}
-        >
-          {active.badge}
-        </span>
-      </div>
-
-      <div className="flex-1 min-h-0 flex items-center justify-center">
-        <svg viewBox="0 0 520 226" className="w-full h-auto max-h-[220px] select-none" role="img" aria-label="معمارية الحل الهجين">
-          {/* Top Governance Layer: ISO 21502 + PMBOK */}
-          <g onClick={() => handleSelect(2)} className="cursor-pointer">
-            <rect
-              x="20"
-              y="14"
-              width="480"
-              height="60"
-              rx="12"
-              fill={selected === 2 ? '#18181B' : '#27272A'}
-              stroke={selected === 2 ? '#A855F7' : '#52525B'}
-              strokeWidth={selected === 2 ? '2.4' : '1.5'}
-            />
-            <text x="260" y="37" textAnchor="middle" fill="#A855F7" fontSize="11.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-              GOVERNANCE LAYER: ISO 21502 + PMBOK 7
-            </text>
-            <text x="260" y="57" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontWeight="700">
-              الراعي التنفيذي · الميزانية والمخاطر · بوابات القرار · مؤشرات CPI / SPI
-            </text>
-          </g>
-
-          {/* Connector Pulses */}
-          <line x1="260" y1="74" x2="260" y2="104" stroke="#38BDF8" strokeWidth="2.2" strokeDasharray="4 3" />
-          <circle r="4" fill="#38BDF8">
-            <animateMotion dur="1.6s" repeatCount="indefinite" path="M 260 74 L 260 104" />
-          </circle>
-
-          {/* Bottom Execution Engine: Scrum Sprints */}
-          <rect x="20" y="106" width="480" height="106" rx="14" fill="#18181B" stroke="#3F3F46" strokeWidth="1.6" />
-          <text x="260" y="126" textAnchor="middle" fill="#10B981" fontSize="10.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-            AGILE EXECUTION ENGINE: SCRUM 2-WEEK SPRINTS
-          </text>
-
-          {/* Node 1: Backlog */}
-          <g onClick={() => handleSelect(0)} className="cursor-pointer">
-            <rect
-              x="356"
-              y="138"
-              width="130"
-              height="60"
-              rx="10"
-              fill={selected === 0 ? '#27272A' : '#18181B'}
-              stroke={selected === 0 ? '#38BDF8' : '#3F3F46'}
-              strokeWidth={selected === 0 ? '2.2' : '1.4'}
-            />
-            <text x="421" y="162" textAnchor="middle" fill="#38BDF8" fontSize="10.5" fontWeight="800">
-              Product Backlog
-            </text>
-            <text x="421" y="182" textAnchor="middle" fill="#F4F4F5" fontSize="9.5">
-              أولويات القيمة (PO)
-            </text>
-          </g>
-
-          {/* Node 2: Sprints */}
-          <g onClick={() => handleSelect(1)} className="cursor-pointer">
-            <rect
-              x="194"
-              y="138"
-              width="132"
-              height="60"
-              rx="10"
-              fill={selected === 1 ? '#27272A' : '#18181B'}
-              stroke={selected === 1 ? '#10B981' : '#3F3F46'}
-              strokeWidth={selected === 1 ? '2.2' : '1.4'}
-            />
-            <text x="260" y="162" textAnchor="middle" fill="#10B981" fontSize="10.5" fontWeight="800">
-              Sprints 1 → 4
-            </text>
-            <text x="260" y="182" textAnchor="middle" fill="#F4F4F5" fontSize="9.5">
-              تطوير + اختبار يومي
-            </text>
-          </g>
-
-          {/* Node 3: Release & Retro */}
-          <g onClick={() => handleSelect(3)} className="cursor-pointer">
-            <rect
-              x="34"
-              y="138"
-              width="130"
-              height="60"
-              rx="10"
-              fill={selected === 3 ? '#27272A' : '#18181B'}
-              stroke={selected === 3 ? '#F59E0B' : '#3F3F46'}
-              strokeWidth={selected === 3 ? '2.2' : '1.4'}
-            />
-            <text x="99" y="162" textAnchor="middle" fill="#F59E0B" fontSize="10.5" fontWeight="800">
-              MVP & Releases
-            </text>
-            <text x="99" y="182" textAnchor="middle" fill="#F4F4F5" fontSize="9.5">
-              إطلاق + Retrospective
-            </text>
-          </g>
-
-          {/* Horizontal Arrows */}
-          <line x1="354" y1="168" x2="328" y2="168" stroke="#10B981" strokeWidth="2" />
-          <line x1="192" y1="168" x2="166" y2="168" stroke="#F59E0B" strokeWidth="2" />
-        </svg>
-      </div>
-
-      <div className="rounded-lg bg-[#18181B] border border-[#3F3F46] p-3 shrink-0">
-        <div className="text-xs font-black mb-1" style={{ color: active.color }}>
-          <BidiText text={active.title} />
-        </div>
-        <p className="text-xs text-[#F4F4F5] leading-relaxed">
-          <BidiText text={active.desc} />
-        </p>
-      </div>
-    </div>
-  );
-};
-
-const SECTION_THEMES: Record<
-  number,
-  { accent: string; label: string; badge: string }
-> = {
-  1: { accent: '#38BDF8', label: 'المدخل الإشكالي وأهمية المعايير', badge: 'المقدمة' },
-  2: { accent: '#10B981', label: 'التأصيل المفاهيمي لإدارة المشاريع', badge: 'المبحث الأول' },
-  3: { accent: '#A855F7', label: 'المرجعيات والمنهجيات العالمية', badge: 'المبحث الثاني' },
-  4: { accent: '#F59E0B', label: 'مواصفات ISO والأطر المرنة', badge: 'المبحث الثالث' },
-  5: { accent: '#38BDF8', label: 'تقييم الدمج المعياري في مشروع رقمي', badge: 'دراسة الحالة' },
-  6: { accent: '#10B981', label: 'النتائج والتوصيات والمراجع المعتمدة', badge: 'الخاتمة' },
-};
-
-/**
- * 7. Resilient Conceptual & Analytical Panel (Default Left Panel)
- */
-export const ResilientIllustratedCard: React.FC<{
-  slide: SlideData;
-  activeStepIndex?: number;
-}> = ({ slide, activeStepIndex = 0 }) => {
-  const theme = SECTION_THEMES[slide.sectionNumber] || SECTION_THEMES[1];
-  const secondaryDetails: string[] = [];
-
-  if (slide.cards) {
-    slide.cards.forEach((c) => {
-      if (c.points.length > 1) {
-        c.points.slice(1).forEach((pt) => secondaryDetails.push(pt));
-      }
-    });
-  }
-
-  const activeCard = slide.cards?.[activeStepIndex];
-
-  return (
-    <div
-      dir="rtl"
-      className="w-full max-w-full h-full rounded-xl bg-[#27272A] border border-[#3F3F46] p-3.5 sm:p-4 overflow-hidden flex flex-col justify-between gap-3 shadow-md"
-    >
-      {/* Header */}
-      <div className="border-b border-[#3F3F46] pb-2 flex items-center justify-between gap-2 shrink-0 min-w-0">
-        <span className="text-xs sm:text-sm font-bold text-[#FFFFFF] break-words sm:truncate min-w-0 flex-1">
-          <BidiText
-            text={slide.practicalExample ? slide.practicalExample.title : theme.label}
-          />
-        </span>
-        <span
-          className="px-2.5 py-0.5 rounded bg-[#18181B] border text-[11px] font-bold shrink-0"
-          style={{ color: theme.accent, borderColor: `${theme.accent}66` }}
-        >
-          {slide.practicalExample ? 'إسقاط تطبيقي' : theme.badge}
-        </span>
-      </div>
-
-      {/* Conceptual Banner */}
-      <div className="relative rounded-xl bg-[#18181B] border border-[#3F3F46] p-3.5 flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="flex-1 flex flex-col justify-center gap-2.5">
+        {recs.map((rec, idx) => (
           <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center border shrink-0 bg-[#27272A]"
-            style={{ borderColor: `${theme.accent}66`, color: theme.accent }}
+            key={rec.num}
+            className={`rounded-xl bg-[#18181B] border border-[#3F3F46] p-3.5 flex items-start gap-3 slide-stagger-${
+              idx + 1
+            }`}
           >
-            {slide.sectionNumber === 5 ? (
-              <Sparkles className="w-5 h-5" />
-            ) : slide.sectionNumber === 4 ? (
-              <TrendingUp className="w-5 h-5" />
-            ) : slide.sectionNumber === 3 ? (
-              <Target className="w-5 h-5" />
-            ) : slide.sectionNumber === 6 ? (
-              <ShieldCheck className="w-5 h-5" />
-            ) : (
-              <Layers className="w-5 h-5" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="text-[11px] font-bold" style={{ color: theme.accent }}>
-              {slide.subSectionTitle || slide.sectionTitle}
-            </div>
-            <div className="text-xs sm:text-sm font-black text-[#FFFFFF] leading-snug line-clamp-2">
-              <BidiText text={activeCard ? activeCard.title : slide.title} />
+            <span
+              className="w-7 h-7 rounded-lg font-mono text-xs font-black flex items-center justify-center shrink-0 border"
+              style={{ color: rec.color, borderColor: rec.color, backgroundColor: '#27272A' }}
+            >
+              {rec.num}
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-black text-[#FFFFFF] mb-0.5">{rec.title}</div>
+              <p className="text-xs text-[#D4D4D8] leading-relaxed">{rec.desc}</p>
             </div>
           </div>
-        </div>
-        <span className="font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-[#27272A] border border-[#3F3F46] text-[#F4F4F5] shrink-0">
-          {slide.presenterStudent}
-        </span>
+        ))}
       </div>
 
-      {/* Analytical Context / Practical Example */}
-      <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5 overflow-y-auto">
-        {slide.practicalExample ? (
-          <div className="rounded-lg bg-[#18181B] border border-[#3F3F46] p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
-            <div className="space-y-2">
-              <p className="text-xs sm:text-[13px] text-[#FFFFFF] font-semibold leading-relaxed">
-                <BidiText text={slide.practicalExample.scenario} />
-              </p>
-              <div className="space-y-1.5">
-                {slide.practicalExample.stepsOrMetrics.map((step, sIdx) => (
-                  <div
-                    key={sIdx}
-                    className="rounded bg-[#27272A] border border-[#3F3F46] px-2.5 py-2 text-xs text-[#F4F4F5] leading-relaxed"
-                  >
-                    <BidiText text={step} />
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="rounded bg-[#27272A] border border-[#10B981]/50 px-3 py-2 text-xs">
-              <span className="font-bold text-[#10B981] ml-1">الخلاصة التطبيقية:</span>
-              <span className="text-[#FFFFFF]">
-                <BidiText text={slide.practicalExample.outcome} />
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-lg bg-[#18181B] border border-[#3F3F46] p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
-            {slide.leadParagraph && (
-              <p className="text-xs sm:text-[13px] text-[#F4F4F5] leading-relaxed">
-                <BidiText text={slide.leadParagraph} />
-              </p>
-            )}
-            {activeCard && activeCard.points[1] ? (
-              <div className="rounded bg-[#27272A] border border-[#3F3F46] px-3 py-2.5 text-xs text-[#FFFFFF] leading-relaxed">
-                <span className="font-bold block mb-1" style={{ color: theme.accent }}>
-                  تفصيل العنصر المحدد:
-                </span>
-                <BidiText text={activeCard.points[1]} />
-              </div>
-            ) : (
-              secondaryDetails.length > 0 && (
-                <div className="space-y-1.5">
-                  {secondaryDetails.slice(0, 2).map((detail, dIdx) => (
-                    <div
-                      key={dIdx}
-                      className="rounded bg-[#27272A] border border-[#3F3F46] px-2.5 py-2 text-xs text-[#F4F4F5] leading-relaxed"
-                    >
-                      <BidiText text={detail} />
-                    </div>
-                  ))}
-                </div>
-              )
-            )}
-          </div>
-        )}
+      <div className="rounded-xl bg-[#18181B] border border-[#10B981]/40 px-3 py-2 text-xs text-[#F4F4F5] flex items-center gap-2 shrink-0">
+        <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
+        <span>المعيار الدولي الناجح هو أداة تمكين وتسريع للقيمة وليس قيداً ورقياً.</span>
       </div>
     </div>
   );
 };
+
+/**
+ * SLIDE 15: References & Academic Discussion Summary Panel
+ */
+export const ReferencesSummaryPanel: React.FC = () => (
+  <div
+    dir="rtl"
+    className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
+  >
+    <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0">
+      <span className="text-xs sm:text-sm font-black text-[#FFFFFF] flex items-center gap-2">
+        <BookOpen className="w-4 h-4 text-[#38BDF8]" />
+        خلاصة المنظومة المرجعية للبحث
+      </span>
+      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#38BDF8]/40 text-[#38BDF8]">
+        مناقشة علمية
+      </span>
+    </div>
+
+    <div className="grid grid-cols-2 gap-2.5 my-auto">
+      {[
+        { name: 'PMBOK 7', role: '12 مبدأً · 8 نطاقات أداء', color: '#38BDF8' },
+        { name: 'PRINCE2', role: 'الحوكمة · Business Case', color: '#A855F7' },
+        { name: 'IPMA ICB4', role: '29 كفاءة لمدير المشروع', color: '#10B981' },
+        { name: 'ISO 21502', role: '17 ممارسة دولية موحدة', color: '#F59E0B' },
+        { name: 'Scrum', role: 'سباقات مرنة لتسليم القيمة', color: '#14B8A6' },
+        { name: 'PM@Siemens', role: 'نموذج قياس هجين واقعي', color: '#38BDF8' },
+      ].map((item) => (
+        <div
+          key={item.name}
+          className="rounded-xl bg-[#18181B] border border-[#3F3F46] p-3 flex flex-col gap-1"
+        >
+          <span dir="ltr" className="font-mono text-xs sm:text-sm font-black" style={{ color: item.color }}>
+            {item.name}
+          </span>
+          <span className="text-[11px] text-[#E4E4E7]">{item.role}</span>
+        </div>
+      ))}
+    </div>
+
+    <div className="rounded-xl bg-[#18181B] border border-[#10B981]/50 p-3.5 text-center space-y-1 shrink-0">
+      <div className="flex items-center justify-center gap-2 text-sm font-black text-[#FFFFFF]">
+        <ShieldCheck className="w-4 h-4 text-[#10B981]" />
+        <span>شكراً لحسن الإصغاء — نرحب بأسئلتكم ومناقشاتكم</span>
+      </div>
+      <p className="text-xs text-[#A1A1AA]">
+        اضغط حرف (G) للانتقال الفوري لأي شريحة أو العودة إلى لعبة معركة المعايير.
+      </p>
+    </div>
+  </div>
+);
+
+/**
+ * Fallback Clean Panel (No text duplication)
+ */
+export const CleanVisualFallback: React.FC<{ title: string; subtitle: string }> = ({
+  title,
+  subtitle,
+}) => (
+  <div
+    dir="rtl"
+    className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-5 flex flex-col items-center justify-center text-center gap-3 shadow-lg slide-visual-reveal"
+  >
+    <div className="w-12 h-12 rounded-xl bg-[#18181B] border border-[#38BDF8]/50 flex items-center justify-center">
+      <Layers className="w-6 h-6 text-[#38BDF8]" />
+    </div>
+    <h3 className="text-base font-black text-[#FFFFFF]">
+      <BidiText text={title} />
+    </h3>
+    <p className="text-xs text-[#D4D4D8] max-w-sm">
+      <BidiText text={subtitle} />
+    </p>
+  </div>
+);

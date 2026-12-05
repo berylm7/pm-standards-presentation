@@ -127,6 +127,7 @@ export function App() {
   const currentSlideNum = currentSlideIndex + 1;
   const progressPercentage = (currentSlideNum / TOTAL_SLIDES_COUNT) * 100;
   const isBattleSlide = currentSlide.layout === 'battle-game';
+  const battleSlideIndex = ALL_SLIDES.findIndex((s) => s.layout === 'battle-game');
 
   return (
     <main
@@ -151,6 +152,9 @@ export function App() {
             onSelectCard={setActiveCardIndex}
             onExitBattle={() => goToSlide(Math.max(0, currentSlideIndex - 1))}
             onOpenOverview={() => setIsOverviewOpen(true)}
+            onGoToBattle={() => {
+              if (battleSlideIndex >= 0) goToSlide(battleSlideIndex);
+            }}
           />
         </div>
       </div>

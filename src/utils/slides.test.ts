@@ -19,10 +19,12 @@ import {
   RESOLVE_DURATION_MS,
 } from '../services/battleVoteService';
 
-test('Presentation has 24 academic slides with sequential IDs 1..24 and exact cover title', () => {
-  assert.equal(ALL_SLIDES.length, 24);
-  assert.equal(TOTAL_SLIDES_COUNT, 24);
+test('Presentation has 15 concise academic slides (1..15) with Siemens PM@Siemens case study and exact cover title', () => {
+  assert.equal(ALL_SLIDES.length, 15);
+  assert.equal(TOTAL_SLIDES_COUNT, 15);
   assert.equal(ALL_SLIDES[0].title, 'المرجعيات والمعايير الدولية المعتمدة في إدارة المشاريع');
+  assert.ok(ALL_SLIDES[8].title.includes('سيمنز'), 'Slide 9 must introduce Siemens case study');
+  assert.equal(ALL_SLIDES[12].layout, 'battle-game', 'Slide 13 must be the Battle of Standards game');
 
   ALL_SLIDES.forEach((slide, idx) => {
     assert.equal(slide.id, idx + 1, `Slide at index ${idx} should have id ${idx + 1}`);

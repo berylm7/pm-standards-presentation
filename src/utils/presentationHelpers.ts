@@ -422,44 +422,39 @@ export function deriveSpeakerNotes(slide: SlideData): SpeakerNotesData {
 }
 
 /**
- * Maps each slide to a single focused visual or interactive widget.
+ * Maps each slide to a single focused open visual diagram or open comparison table.
  */
 export type LeftVisualWidgetType =
-  | 'svg-project-triangle'
-  | 'svg-standards-hierarchy'
-  | 'svg-pmbok-shift'
-  | 'widget-prince2-governance'
-  | 'svg-ipma-eye'
-  | 'widget-iso-evolution'
-  | 'svg-scrum-loop'
-  | 'case-crisis-dashboard'
-  | 'case-governance-blueprint'
-  | 'svg-case-hybrid-pipeline'
-  | 'case-impact-comparison'
+  | 'intro-flow'
+  | 'project-triangle'
+  | 'open-standard-table'
+  | 'pmbok-vs-prince2'
+  | 'ipma-triad'
+  | 'iso-evolution'
+  | 'scrum-cycle'
+  | 'siemens-challenge'
+  | 'siemens-triad'
+  | 'siemens-hybrid'
+  | 'siemens-impact'
   | 'battle-game'
-  | 'static-table'
-  | 'static-flow'
-  | 'static-visual';
+  | 'conclusion-recs'
+  | 'references-summary'
+  | 'clean-fallback';
 
 export function getSlideVisualWidgetType(slide: SlideData): LeftVisualWidgetType {
-  if (slide.layout === 'battle-game' || slide.id === 22) return 'battle-game';
-  if (slide.id === 4) return 'svg-project-triangle';
-  if (slide.id === 6) return 'svg-standards-hierarchy';
-  if (slide.id === 8) return 'svg-pmbok-shift';
-  if (slide.id === 9) return 'widget-prince2-governance';
-  if (slide.id === 11) return 'svg-ipma-eye';
-  if (slide.id === 14) return 'widget-iso-evolution';
-  if (slide.id === 16) return 'svg-scrum-loop';
-  if (slide.id === 18) return 'case-crisis-dashboard';
-  if (slide.id === 19) return 'case-governance-blueprint';
-  if (slide.id === 20) return 'svg-case-hybrid-pipeline';
-  if (slide.id === 21) return 'case-impact-comparison';
-
-  if (slide.layout === 'comparison-table') {
-    return 'static-table';
-  }
-  if (slide.layout === 'flow-rtl') {
-    return 'static-flow';
-  }
-  return 'static-visual';
+  if (slide.layout === 'battle-game' || slide.id === 13) return 'battle-game';
+  if (slide.id === 2) return 'intro-flow';
+  if (slide.id === 3) return 'project-triangle';
+  if (slide.id === 4) return 'open-standard-table';
+  if (slide.id === 5) return 'pmbok-vs-prince2';
+  if (slide.id === 6) return 'ipma-triad';
+  if (slide.id === 7) return 'iso-evolution';
+  if (slide.id === 8) return 'scrum-cycle';
+  if (slide.id === 9) return 'siemens-challenge';
+  if (slide.id === 10) return 'siemens-triad';
+  if (slide.id === 11) return 'siemens-hybrid';
+  if (slide.id === 12) return 'siemens-impact';
+  if (slide.id === 14) return 'conclusion-recs';
+  if (slide.id === 15) return 'references-summary';
+  return 'clean-fallback';
 }
