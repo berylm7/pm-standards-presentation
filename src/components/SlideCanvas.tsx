@@ -41,6 +41,8 @@ interface SlideCanvasProps {
   slide: SlideData;
   activeCardIndex?: number;
   onSelectCard?: (idx: number) => void;
+  onExitBattle?: () => void;
+  onOpenOverview?: () => void;
 }
 
 const ACCENT_COLORS = ['#38BDF8', '#10B981', '#A855F7', '#F59E0B'] as const;
@@ -49,6 +51,8 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
   slide,
   activeCardIndex = 0,
   onSelectCard,
+  onExitBattle,
+  onOpenOverview,
 }) => {
   const isDynamicCaseSlide = slide.id >= 18 && slide.id <= 21;
   const [expandedCardIndex, setExpandedCardIndex] = useState<number | null>(
@@ -65,9 +69,14 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
     }
   }, [activeCardIndex, isDynamicCaseSlide]);
 
-  // Full-stage Interactive 2D Game Slide (Slide 22: معركة المعايير)
+  // Full-stage Immersive Dark Fantasy Game Slide (Slide 22: معركة المعايير)
   if (slide.layout === 'battle-game') {
-    return <BattleOfStandardsGame />;
+    return (
+      <BattleOfStandardsGame
+        onExitBattle={onExitBattle}
+        onOpenOverview={onOpenOverview}
+      />
+    );
   }
 
   const conciseBullets = deriveConciseBullets(slide);

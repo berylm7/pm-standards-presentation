@@ -1,6 +1,7 @@
 type VoteOptionKey = 'A' | 'B' | 'C';
 type BattlePhase = 'lobby' | 'voting' | 'resolving' | 'finished';
 
+const PRESENTER_PIN = '5273';
 const CORRECT_OPTIONS: VoteOptionKey[] = ['A', 'B', 'A', 'B', 'A', 'A', 'A', 'A'];
 const TOTAL_WAVES = 8;
 const KNIGHT_MAX_HP = 100;
@@ -25,11 +26,11 @@ interface GlobalBattleRoom {
   roundId: number;
   phase: BattlePhase;
   waveIndex: number;
-  waveStartedAt: number | null;
+  waveStartTimestamp: number | null;
   resolveStartedAt: number | null;
   knightHp: number;
   zombieHp: number;
-  votesByVoter: Record<string, VoteOptionKey>;
+  votes: Record<string, Record<string, VoteOptionKey>>;
   lastResolution: WaveResolutionSnapshot | null;
   history: {
     waveId: number;
@@ -41,16 +42,20 @@ interface GlobalBattleRoom {
   updatedAt: number;
 }
 
+function getWaveVotePath(roundId: number, waveIndex: number): string {
+  return `wave_${roundId}_${waveIndex}`;
+}
+
 function createFreshRoom(roundId = 1): GlobalBattleRoom {
   return {
     roundId,
     phase: 'lobby',
     waveIndex: 0,
-    waveStartedAt: null,
+    waveStartTimestamp: null,
     resolveStartedAt: null,
     knightHp: KNIGHT_MAX_HP,
     zombieHp: ZOMBIE_MAX_HP,
-    votesByVoter: {},
+    votes: {},
     lastResolution: null,
     history: [],
     updatedAt: Date.now(),
@@ -58,24 +63,29 @@ function createFreshRoom(roundId = 1): GlobalBattleRoom {
 }
 
 const globalStore = globalThis as unknown as {
-  __pmGlobalBattleRoom?: GlobalBattleRoom;
+  __pmGlobalBattleRoomV3?: GlobalBattleRoom;
 };
 
-if (!globalStore.__pmGlobalBattleRoom) {
-  globalStore.__pmGlobalBattleRoom = createFreshRoom(1);
+if (!globalStore.__pmGlobalBattleRoomV3) {
+  globalStore.__pmGlobalBattleRoomV3 = createFreshRoom(1);
 }
 
-function computeCounts(votes: Record<string, VoteOptionKey>) {
+function computeWaveTally(state: GlobalBattleRoom, waveIndex = state.waveIndex) {
+  const waveKey = getWaveVotePath(state.roundId, waveIndex);
+  const waveVotes = state.votes[waveKey] || {};
   const counts: Record<VoteOptionKey, number> = { A: 0, B: 0, C: 0 };
-  for (const choice of Object.values(votes)) {
+
+  for (const choice of Object.values(waveVotes)) {
     if (choice === 'A' || choice === 'B' || choice === 'C') {
       counts[choice] += 1;
     }
   }
+
   const totalVotes = counts.A + counts.B + counts.C;
   const pctA = totalVotes > 0 ? Math.round((counts.A / totalVotes) * 100) : 0;
   const pctB = totalVotes > 0 ? Math.round((counts.B / totalVotes) * 100) : 0;
   const pctC = totalVotes > 0 ? Math.max(0, 100 - pctA - pctB) : 0;
+
   return {
     counts,
     totalVotes,
@@ -85,7 +95,7 @@ function computeCounts(votes: Record<string, VoteOptionKey>) {
 
 function resolveCurrentWave(state: GlobalBattleRoom, now: number) {
   const correctOpt = CORRECT_OPTIONS[state.waveIndex] || 'A';
-  const { counts, totalVotes, percentages } = computeCounts(state.votesByVoter);
+  const { counts, totalVotes, percentages } = computeWaveTally(state, state.waveIndex);
   const correctPct = totalVotes > 0 ? percentages[correctOpt] : 0;
   const wrongPct = 100 - correctPct;
 
@@ -154,9 +164,9 @@ function resolveCurrentWave(state: GlobalBattleRoom, now: number) {
 }
 
 function advanceRoomIfNeeded(state: GlobalBattleRoom, now: number) {
-  if (state.phase === 'voting' && state.waveStartedAt !== null) {
-    if (now >= state.waveStartedAt + WAVE_DURATION_MS) {
-      resolveCurrentWave(state, state.waveStartedAt + WAVE_DURATION_MS);
+  if (state.phase === 'voting' && state.waveStartTimestamp !== null) {
+    if (now >= state.waveStartTimestamp + WAVE_DURATION_MS) {
+      resolveCurrentWave(state, state.waveStartTimestamp + WAVE_DURATION_MS);
     }
   }
   if (state.phase === 'resolving' && state.resolveStartedAt !== null) {
@@ -169,9 +179,8 @@ function advanceRoomIfNeeded(state: GlobalBattleRoom, now: number) {
       } else {
         state.waveIndex += 1;
         state.phase = 'voting';
-        state.waveStartedAt = now;
+        state.waveStartTimestamp = now;
         state.resolveStartedAt = null;
-        state.votesByVoter = {};
         state.updatedAt = now;
       }
     }
@@ -179,12 +188,12 @@ function advanceRoomIfNeeded(state: GlobalBattleRoom, now: number) {
 }
 
 function serializeRoom(state: GlobalBattleRoom, now: number) {
-  const { counts, totalVotes, percentages } = computeCounts(state.votesByVoter);
+  const { counts, totalVotes, percentages } = computeWaveTally(state, state.waveIndex);
   return {
     roundId: state.roundId,
     phase: state.phase,
     waveIndex: state.waveIndex,
-    waveStartedAt: state.waveStartedAt,
+    waveStartTimestamp: state.waveStartTimestamp,
     resolveStartedAt: state.resolveStartedAt,
     waveDurationMs: WAVE_DURATION_MS,
     resolveDurationMs: RESOLVE_DURATION_MS,
@@ -203,7 +212,7 @@ function serializeRoom(state: GlobalBattleRoom, now: number) {
 export default function handler(req: any, res: any) {
   res.setHeader('Cache-Control', 'no-store');
   const now = Date.now();
-  let room = globalStore.__pmGlobalBattleRoom!;
+  let room = globalStore.__pmGlobalBattleRoomV3!;
   advanceRoomIfNeeded(room, now);
 
   if (req.method === 'GET') {
@@ -214,15 +223,23 @@ export default function handler(req: any, res: any) {
   if (req.method === 'POST') {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const action = String(body.action || '');
+    const pin = String(body.pin || '').trim();
+
+    if (action === 'start' || action === 'reset' || action === 'force-next') {
+      if (pin !== PRESENTER_PIN) {
+        res.status(403).json({ error: 'Invalid presenter PIN' });
+        return;
+      }
+    }
 
     if (action === 'start') {
-      const nextRound = room.phase === 'finished' ? room.roundId + 1 : room.roundId;
+      const nextRound = room.phase === 'lobby' ? room.roundId : room.roundId + 1;
       room = createFreshRoom(nextRound);
       room.phase = 'voting';
       room.waveIndex = 0;
-      room.waveStartedAt = now;
+      room.waveStartTimestamp = now;
       room.updatedAt = now;
-      globalStore.__pmGlobalBattleRoom = room;
+      globalStore.__pmGlobalBattleRoomV3 = room;
       res.status(200).json(serializeRoom(room, now));
       return;
     }
@@ -230,7 +247,27 @@ export default function handler(req: any, res: any) {
     if (action === 'reset') {
       room = createFreshRoom(room.roundId + 1);
       room.updatedAt = now;
-      globalStore.__pmGlobalBattleRoom = room;
+      globalStore.__pmGlobalBattleRoomV3 = room;
+      res.status(200).json(serializeRoom(room, now));
+      return;
+    }
+
+    if (action === 'force-next') {
+      if (room.phase === 'voting') {
+        resolveCurrentWave(room, now);
+      } else if (room.phase === 'resolving') {
+        const battleOver =
+          room.waveIndex >= TOTAL_WAVES - 1 || room.knightHp <= 0 || room.zombieHp <= 0;
+        if (battleOver) {
+          room.phase = 'finished';
+        } else {
+          room.waveIndex += 1;
+          room.phase = 'voting';
+          room.waveStartTimestamp = now;
+          room.resolveStartedAt = null;
+        }
+        room.updatedAt = now;
+      }
       res.status(200).json(serializeRoom(room, now));
       return;
     }
@@ -248,31 +285,14 @@ export default function handler(req: any, res: any) {
         room.waveIndex === waveIndex &&
         room.roundId === roundId
       ) {
-        if (!room.votesByVoter[voterId]) {
-          room.votesByVoter[voterId] = choice;
+        const waveKey = getWaveVotePath(roundId, waveIndex);
+        if (!room.votes[waveKey]) {
+          room.votes[waveKey] = {};
+        }
+        if (!room.votes[waveKey][voterId]) {
+          room.votes[waveKey][voterId] = choice;
           room.updatedAt = now;
         }
-      }
-      res.status(200).json(serializeRoom(room, now));
-      return;
-    }
-
-    if (action === 'force-next') {
-      if (room.phase === 'voting') {
-        resolveCurrentWave(room, now);
-      } else if (room.phase === 'resolving') {
-        const battleOver =
-          room.waveIndex >= TOTAL_WAVES - 1 || room.knightHp <= 0 || room.zombieHp <= 0;
-        if (battleOver) {
-          room.phase = 'finished';
-        } else {
-          room.waveIndex += 1;
-          room.phase = 'voting';
-          room.waveStartedAt = now;
-          room.resolveStartedAt = null;
-          room.votesByVoter = {};
-        }
-        room.updatedAt = now;
       }
       res.status(200).json(serializeRoom(room, now));
       return;

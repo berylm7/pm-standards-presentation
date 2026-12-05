@@ -133,12 +133,14 @@ export function App() {
       dir="rtl"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="w-full max-w-full min-h-[100dvh] h-[100dvh] overflow-x-hidden overflow-y-hidden bg-[#18181B] text-[#FFFFFF] flex flex-col justify-between relative select-none"
+      className={`w-full max-w-[100vw] min-h-[100dvh] h-[100dvh] overflow-x-hidden overflow-y-hidden text-[#FFFFFF] flex flex-col justify-between relative select-none transition-colors duration-300 ${
+        isBattleSlide ? 'bg-[#08090d]' : 'bg-[#18181B]'
+      }`}
     >
-      {/* Main Slide Stage: Locked no-scroll on Battle slide (both mobile & desktop!) */}
+      {/* Main Slide Stage: Full 100dvh Dark Fantasy viewport on Battle slide */}
       <div
         ref={stageScrollRef}
-        className={`relative z-10 flex-1 w-full max-w-full min-h-0 overflow-x-hidden ${
+        className={`relative z-10 flex-1 w-full max-w-[100vw] min-h-0 overflow-x-hidden ${
           isBattleSlide ? 'overflow-y-hidden' : 'overflow-y-auto lg:overflow-y-hidden'
         } scroll-smooth`}
       >
@@ -147,11 +149,14 @@ export function App() {
             slide={currentSlide}
             activeCardIndex={activeCardIndex}
             onSelectCard={setActiveCardIndex}
+            onExitBattle={() => goToSlide(Math.max(0, currentSlideIndex - 1))}
+            onOpenOverview={() => setIsOverviewOpen(true)}
           />
         </div>
       </div>
 
-      {/* Bottom Presenter Control & Navigation Bar */}
+      {/* Bottom Academic Footer: Hidden inside the Full-Immersive Dark Fantasy Battle Arena */}
+      {!isBattleSlide && (
       <footer className="relative z-30 min-h-[54px] sm:h-15 bg-[#18181B] border-t border-[#3F3F46] px-2.5 sm:px-8 py-1 sm:py-0 flex items-center justify-between gap-1.5 sm:gap-2 shrink-0 w-full max-w-full">
         {/* Right Group */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -218,6 +223,7 @@ export function App() {
           </button>
         </div>
       </footer>
+      )}
 
       <SpeakerNotesDrawer
         slide={currentSlide}

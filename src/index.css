@@ -60,38 +60,62 @@
 }
 
 /* =========================================================
-   Battle of Standards — Continuous Idle & Combat Animations
+   Dark Fantasy Arena — GPU-Accelerated Animations
    ========================================================= */
 
-/* Screen Shake (Hard Impact) */
+/* Atmospheric Fog Drift & Floating Fantasy Motes */
+@keyframes fogDrift {
+  0%, 100% { transform: translate3d(-3%, 0, 0) scale(1); opacity: 0.42; }
+  50% { transform: translate3d(3%, -2%, 0) scale(1.06); opacity: 0.65; }
+}
+
+.animate-fog-drift {
+  animation: fogDrift 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes moteFloat {
+  0% { transform: translate3d(0, 18px, 0) scale(0.7); opacity: 0; }
+  25% { opacity: 0.75; }
+  75% { opacity: 0.55; }
+  100% { transform: translate3d(12px, -48px, 0) scale(1.1); opacity: 0; }
+}
+
+.animate-mote-1 { animation: moteFloat 5.2s ease-in-out infinite; }
+.animate-mote-2 { animation: moteFloat 6.6s ease-in-out 1.4s infinite; }
+.animate-mote-3 { animation: moteFloat 5.8s ease-in-out 2.8s infinite; }
+.animate-mote-4 { animation: moteFloat 7.1s ease-in-out 0.7s infinite; }
+
+/* Hard Arena Screen Shake */
 @keyframes arenaShake {
   0%, 100% { transform: translate3d(0, 0, 0); }
-  12% { transform: translate3d(-10px, -4px, 0) rotate(-0.35deg); }
-  25% { transform: translate3d(10px, 4px, 0) rotate(0.35deg); }
-  38% { transform: translate3d(-8px, 3px, 0) rotate(-0.25deg); }
-  52% { transform: translate3d(8px, -3px, 0) rotate(0.25deg); }
-  68% { transform: translate3d(-5px, 2px, 0); }
-  84% { transform: translate3d(4px, -1px, 0); }
+  14% { transform: translate3d(-9px, -3px, 0); }
+  28% { transform: translate3d(9px, 3px, 0); }
+  42% { transform: translate3d(-7px, 2px, 0); }
+  56% { transform: translate3d(7px, -2px, 0); }
+  72% { transform: translate3d(-4px, 1px, 0); }
+  86% { transform: translate3d(3px, -1px, 0); }
 }
 
 .animate-arena-shake {
-  animation: arenaShake 0.56s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  animation: arenaShake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  will-change: transform;
 }
 
-/* Knight Continuous Idle Float */
+/* Knight Continuous Idle Float + Separate Cloak & Sword Layers */
 @keyframes knightIdle {
-  0%, 100% { transform: translateY(0px) rotate(0deg); }
-  50% { transform: translateY(-9px) rotate(-1.2deg); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(0, -8px, 0) rotate(-1.2deg); }
 }
 
 .animate-knight-idle {
   animation: knightIdle 2.3s ease-in-out infinite;
+  will-change: transform;
 }
 
-/* Knight Cloak Gentle Sway (Separate Layer) */
 @keyframes cloakSway {
   0%, 100% { transform: rotate(0deg) scaleX(1); }
-  50% { transform: rotate(2.6deg) scaleX(1.03); }
+  50% { transform: rotate(2.8deg) scaleX(1.035); }
 }
 
 .animate-cloak-sway {
@@ -100,10 +124,9 @@
   animation: cloakSway 2.3s ease-in-out infinite;
 }
 
-/* Knight Sword Idle Bob & Rapid Multi-Slash Combo */
 @keyframes swordIdle {
-  0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
-  50% { transform: translate(1.5px, -3px) rotate(3deg); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(1.5px, -3px, 0) rotate(3deg); }
 }
 
 .animate-sword-idle {
@@ -113,115 +136,195 @@
 }
 
 @keyframes swordSlashCombo {
-  0% { transform: translate(0px, 0px) rotate(0deg); }
-  18% { transform: translate(-24px, -12px) rotate(-62deg) scale(1.18); }
-  36% { transform: translate(-36px, 14px) rotate(-135deg) scale(1.24); }
-  54% { transform: translate(-28px, -16px) rotate(-42deg) scale(1.2); }
-  72% { transform: translate(-38px, 10px) rotate(-145deg) scale(1.26); }
-  100% { transform: translate(0px, 0px) rotate(0deg) scale(1); }
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  18% { transform: translate3d(-24px, -12px, 0) rotate(-62deg) scale(1.18); }
+  36% { transform: translate3d(-36px, 14px, 0) rotate(-135deg) scale(1.24); }
+  54% { transform: translate3d(-28px, -16px, 0) rotate(-42deg) scale(1.2); }
+  72% { transform: translate3d(-38px, 10px, 0) rotate(-145deg) scale(1.26); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
 }
 
 .animate-sword-combo {
   transform-box: fill-box;
   transform-origin: 55% 60%;
-  animation: swordSlashCombo 0.82s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: swordSlashCombo 0.84s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Knight Dash-Slash-Return Combat Lunge (RTL: lunges left toward Zombie) */
+/* Mobile-Safe Responsive Knight Dash Attack (RTL: Knight is Right, lunges Left) */
 @keyframes knightLunge {
   0% { transform: translate3d(0, 0, 0) scale(1); }
-  22% { transform: translate3d(-150px, -12px, 0) scale(1.08) rotate(-8deg); }
-  45% { transform: translate3d(-175px, 2px, 0) scale(1.12) rotate(5deg); }
-  66% { transform: translate3d(-160px, -6px, 0) scale(1.1) rotate(-6deg); }
+  22% { transform: translate3d(calc(-1 * min(145px, 24vw)), -10px, 0) scale(1.08) rotate(-8deg); }
+  46% { transform: translate3d(calc(-1 * min(168px, 28vw)), 2px, 0) scale(1.12) rotate(5deg); }
+  68% { transform: translate3d(calc(-1 * min(152px, 25vw)), -5px, 0) scale(1.09) rotate(-5deg); }
   100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
 }
 
 .animate-knight-attack {
-  animation: knightLunge 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: knightLunge 0.86s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
 }
 
-/* Book Zombie Continuous Idle Hover + Flapping Pages */
+/* Knight Knockback Hit Reaction (pushed Right with bright Red flash) */
+@keyframes knightKnockback {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); filter: brightness(1); }
+  18% { transform: translate3d(20px, -6px, 0) rotate(11deg); filter: brightness(2.2) drop-shadow(0 0 18px #EF4444); }
+  36% { transform: translate3d(12px, 3px, 0) rotate(5deg); filter: brightness(1.7) drop-shadow(0 0 14px #EF4444); }
+  54% { transform: translate3d(18px, -3px, 0) rotate(8deg); filter: brightness(1.4) drop-shadow(0 0 10px #EF4444); }
+  78% { transform: translate3d(-4px, 0, 0) rotate(-2deg); filter: brightness(1.1); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); filter: brightness(1); }
+}
+
+.animate-knight-knockback {
+  animation: knightKnockback 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, filter;
+}
+
+/* Book Zombie Continuous Idle Float + Wing Pages + Eyes + Chomp */
 @keyframes zombieIdle {
-  0%, 100% { transform: translateY(0px) rotate(0deg); }
-  33% { transform: translateY(-8px) rotate(-2.2deg); }
-  66% { transform: translateY(3px) rotate(2.2deg); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  35% { transform: translate3d(0, -9px, 0) rotate(-2.4deg); }
+  70% { transform: translate3d(0, 3px, 0) rotate(2.4deg); }
 }
 
 .animate-zombie-idle {
-  animation: zombieIdle 2.4s ease-in-out infinite;
+  animation: zombieIdle 2.2s ease-in-out infinite;
+  will-change: transform;
 }
 
-/* Enraged Zombie Aggressive Jitter when Leading */
 @keyframes zombieEnraged {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  20% { transform: translate3d(-2.5px, -7px, 0) rotate(-3deg); }
-  40% { transform: translate3d(3px, -4px, 0) rotate(2.5deg); }
-  60% { transform: translate3d(-3px, -9px, 0) rotate(-2deg); }
-  80% { transform: translate3d(2.5px, -2px, 0) rotate(3deg); }
+  20% { transform: translate3d(-3px, -8px, 0) rotate(-3.2deg); }
+  40% { transform: translate3d(3px, -4px, 0) rotate(2.8deg); }
+  60% { transform: translate3d(-3px, -10px, 0) rotate(-2.4deg); }
+  80% { transform: translate3d(2.5px, -2px, 0) rotate(3.2deg); }
 }
 
 .animate-zombie-enraged {
-  animation: zombieEnraged 1.05s ease-in-out infinite;
+  animation: zombieEnraged 1s ease-in-out infinite;
+  will-change: transform;
 }
 
+/* Wing-like Side Pages Continuous Flapping */
 @keyframes pageFlapLeft {
-  0%, 100% { transform: rotate(0deg) translateY(0px); }
-  50% { transform: rotate(-16deg) translateY(-5px); }
+  0%, 100% { transform: rotate(0deg) translate3d(0, 0, 0); }
+  50% { transform: rotate(-22deg) translate3d(-4px, -7px, 0); }
 }
 
 .animate-page-flap-left {
   transform-box: fill-box;
-  transform-origin: 90% 50%;
-  animation: pageFlapLeft 1.35s ease-in-out infinite;
+  transform-origin: 95% 55%;
+  animation: pageFlapLeft 1.15s ease-in-out infinite;
 }
 
 @keyframes pageFlapRight {
-  0%, 100% { transform: rotate(0deg) translateY(0px); }
-  50% { transform: rotate(15deg) translateY(-4px); }
+  0%, 100% { transform: rotate(0deg) translate3d(0, 0, 0); }
+  50% { transform: rotate(22deg) translate3d(4px, -7px, 0); }
 }
 
 .animate-page-flap-right {
   transform-box: fill-box;
-  transform-origin: 10% 50%;
-  animation: pageFlapRight 1.15s ease-in-out infinite;
+  transform-origin: 5% 55%;
+  animation: pageFlapRight 1.05s ease-in-out infinite;
 }
 
-/* Zombie Dash Attack (RTL: lunges right toward Knight) */
+/* Book Zombie Blinking / Glowing Eyes */
+@keyframes zombieEyePulse {
+  0%, 42%, 50%, 100% { transform: scaleY(1); opacity: 1; }
+  46% { transform: scaleY(0.18); opacity: 0.7; }
+}
+
+.animate-zombie-eye {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: zombieEyePulse 3.4s ease-in-out infinite;
+}
+
+/* Book Zombie Continuous Mouth Chomp */
+@keyframes zombieMouthChomp {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.16); }
+}
+
+.animate-zombie-mouth {
+  transform-box: fill-box;
+  transform-origin: 50% 20%;
+  animation: zombieMouthChomp 1.6s ease-in-out infinite;
+}
+
+/* Mobile-Safe Responsive Zombie Dash Attack (RTL: Zombie is Left, lunges Right) */
 @keyframes zombieLunge {
   0% { transform: translate3d(0, 0, 0) scale(1); }
-  25% { transform: translate3d(140px, -14px, 0) scale(1.14) rotate(8deg); }
-  52% { transform: translate3d(172px, 4px, 0) scale(1.18) rotate(-5deg); }
-  72% { transform: translate3d(130px, -5px, 0) scale(1.1) rotate(4deg); }
+  25% { transform: translate3d(min(135px, 23vw), -12px, 0) scale(1.12) rotate(8deg); }
+  52% { transform: translate3d(min(165px, 27vw), 4px, 0) scale(1.16) rotate(-5deg); }
+  74% { transform: translate3d(min(120px, 20vw), -4px, 0) scale(1.08) rotate(4deg); }
   100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
 }
 
 .animate-zombie-attack {
-  animation: zombieLunge 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: zombieLunge 0.86s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
 }
 
-/* Hit Recoil + Bright Flash */
-@keyframes hitRecoil {
-  0% { filter: brightness(1); transform: translateX(0); }
-  18% { filter: brightness(2.4) drop-shadow(0 0 18px #FFFFFF); transform: translateX(16px) rotate(7deg); }
-  42% { filter: brightness(1.8) drop-shadow(0 0 14px #EF4444); transform: translateX(-10px) rotate(-5deg); }
-  70% { filter: brightness(1.3) drop-shadow(0 0 8px #EF4444); transform: translateX(6px) rotate(2deg); }
-  100% { filter: brightness(1); transform: translateX(0); }
+/* Violent Book Zombie Knockback Hit Reaction (pushed Left + bright White/Red Flash + Rapid Shake) */
+@keyframes zombieKnockback {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); filter: brightness(1); }
+  14% { transform: translate3d(-24px, -10px, 0) rotate(-13deg) scale(0.94); filter: brightness(2.8) drop-shadow(0 0 22px #FFFFFF); }
+  28% { transform: translate3d(-12px, 4px, 0) rotate(-5deg); filter: brightness(2.1) drop-shadow(0 0 18px #EF4444); }
+  44% { transform: translate3d(-22px, -5px, 0) rotate(-10deg); filter: brightness(1.9) drop-shadow(0 0 16px #EF4444); }
+  60% { transform: translate3d(-9px, 2px, 0) rotate(-3deg); filter: brightness(1.4) drop-shadow(0 0 10px #EF4444); }
+  80% { transform: translate3d(4px, 0, 0) rotate(2deg); filter: brightness(1.1); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); filter: brightness(1); }
 }
 
-.animate-hit-recoil {
-  animation: hitRecoil 0.68s ease-out both;
+.animate-zombie-knockback {
+  animation: zombieKnockback 0.76s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, filter;
 }
+
+/* Flying Torn Paper Shards Burst on Zombie Hit */
+@keyframes paperBurst1 {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.7); }
+  100% { opacity: 0; transform: translate3d(-64px, -52px, 0) rotate(-190deg) scale(1.15); }
+}
+@keyframes paperBurst2 {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.7); }
+  100% { opacity: 0; transform: translate3d(58px, -62px, 0) rotate(170deg) scale(1.1); }
+}
+@keyframes paperBurst3 {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.8); }
+  100% { opacity: 0; transform: translate3d(-72px, 26px, 0) rotate(-240deg) scale(0.95); }
+}
+@keyframes paperBurst4 {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.8); }
+  100% { opacity: 0; transform: translate3d(66px, 34px, 0) rotate(210deg) scale(1); }
+}
+@keyframes paperBurst5 {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.6); }
+  100% { opacity: 0; transform: translate3d(-22px, -78px, 0) rotate(145deg) scale(1.2); }
+}
+@keyframes paperBurst6 {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.7); }
+  100% { opacity: 0; transform: translate3d(28px, 60px, 0) rotate(-155deg) scale(0.9); }
+}
+
+.animate-paper-1 { animation: paperBurst1 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-paper-2 { animation: paperBurst2 0.82s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-paper-3 { animation: paperBurst3 0.88s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-paper-4 { animation: paperBurst4 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-paper-5 { animation: paperBurst5 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-paper-6 { animation: paperBurst6 0.84s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
 /* Floating Damage Numbers */
 @keyframes floatDamage {
-  0% { opacity: 0; transform: translate(-50%, 12px) scale(0.6); }
-  18% { opacity: 1; transform: translate(-50%, -18px) scale(1.28); }
-  72% { opacity: 1; transform: translate(-50%, -44px) scale(1.06); }
-  100% { opacity: 0; transform: translate(-50%, -68px) scale(0.92); }
+  0% { opacity: 0; transform: translate3d(-50%, 10px, 0) scale(0.6); }
+  18% { opacity: 1; transform: translate3d(-50%, -18px, 0) scale(1.28); }
+  72% { opacity: 1; transform: translate3d(-50%, -44px, 0) scale(1.06); }
+  100% { opacity: 0; transform: translate3d(-50%, -68px, 0) scale(0.92); }
 }
 
 .animate-float-damage {
   animation: floatDamage 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 /* Glowing Multi-Slash Arc Effect */
@@ -238,27 +341,22 @@
   100% { opacity: 0; transform: scale(1.5) rotate(-18deg); }
 }
 
-.animate-slash-one {
-  animation: slashArcOne 0.65s ease-out forwards;
-}
-
-.animate-slash-two {
-  animation: slashArcTwo 0.8s ease-out forwards;
-}
+.animate-slash-one { animation: slashArcOne 0.65s ease-out forwards; }
+.animate-slash-two { animation: slashArcTwo 0.8s ease-out forwards; }
 
 /* Dark Arcane Wave Projectile (Zombie -> Knight) */
 @keyframes darkWaveBlast {
-  0% { opacity: 0; transform: translateX(-80px) scale(0.5); }
-  30% { opacity: 1; transform: translateX(-10px) scale(1.15); }
-  75% { opacity: 0.9; transform: translateX(40px) scale(1.35); }
-  100% { opacity: 0; transform: translateX(70px) scale(1.55); }
+  0% { opacity: 0; transform: translate3d(-55px, 0, 0) scale(0.5); }
+  30% { opacity: 1; transform: translate3d(-6px, 0, 0) scale(1.15); }
+  75% { opacity: 0.9; transform: translate3d(28px, 0, 0) scale(1.32); }
+  100% { opacity: 0; transform: translate3d(48px, 0, 0) scale(1.5); }
 }
 
 .animate-dark-wave {
   animation: darkWaveBlast 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Knight Soul Aura & Sword Energy Flame Flicker (Dominance Effect) */
+/* Knight Soul Aura & Sword Energy Flame Flicker */
 @keyframes soulAuraPulse {
   0%, 100% { opacity: 0.55; transform: scale(0.96); }
   50% { opacity: 0.95; transform: scale(1.08); }
@@ -266,6 +364,7 @@
 
 .animate-soul-aura {
   animation: soulAuraPulse 1.6s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 @keyframes swordFlameFlicker {
@@ -280,9 +379,9 @@
 }
 
 @keyframes risingEmber {
-  0% { opacity: 0; transform: translateY(14px) scale(0.6); }
+  0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.6); }
   30% { opacity: 0.95; }
-  100% { opacity: 0; transform: translateY(-42px) scale(1.1); }
+  100% { opacity: 0; transform: translate3d(0, -42px, 0) scale(1.1); }
 }
 
 .animate-ember-1 { animation: risingEmber 1.7s ease-out infinite; }

@@ -3,6 +3,12 @@ import { resolveWaveBattleState } from '../utils/presentationHelpers';
 
 export type BattlePhase = 'lobby' | 'voting' | 'resolving' | 'finished';
 
+export const PRESENTER_PIN = '5273';
+export const WAVE_DURATION_MS = 10_000;
+export const RESOLVE_DURATION_MS = 4_000;
+export const KNIGHT_MAX_HP = 100;
+export const ZOMBIE_MAX_HP = 100;
+
 export interface WaveResolutionSnapshot {
   waveIndex: number;
   attacker: 'knight' | 'zombie';
@@ -28,7 +34,7 @@ export interface UnifiedBattleState {
   roundId: number;
   phase: BattlePhase;
   waveIndex: number;
-  waveStartedAt: number | null;
+  waveStartTimestamp: number | null;
   resolveStartedAt: number | null;
   waveDurationMs: number;
   resolveDurationMs: number;
@@ -43,23 +49,78 @@ export interface UnifiedBattleState {
   updatedAt: number;
 }
 
-export const WAVE_DURATION_MS = 10_000;
-export const RESOLVE_DURATION_MS = 4_000;
-export const KNIGHT_MAX_HP = 100;
-export const ZOMBIE_MAX_HP = 100;
-
-const CHANNEL_NAME = 'pm_unified_battle_v2';
+const CHANNEL_NAME = 'pm_unified_battle_v3';
 const FIREBASE_DB_URL = (import.meta as any).env?.VITE_FIREBASE_DATABASE_URL as string | undefined;
 
-export function getOrCreateVoterId(): string {
-  if (typeof window === 'undefined') return `v_${Math.random().toString(36).slice(2, 10)}`;
-  const key = 'pm_battle_unified_voter_id';
-  let id = window.localStorage.getItem(key);
-  if (!id) {
-    id = `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-    window.localStorage.setItem(key, id);
+/**
+ * Generates a per-browser-tab unique voterId stored in sessionStorage
+ * so 35+ simultaneous voters write to independent paths without collisions.
+ */
+export function getOrCreateSessionVoterId(): string {
+  if (typeof window === 'undefined') {
+    return `v_${Math.random().toString(36).slice(2, 10)}`;
   }
-  return id;
+  const key = 'pm_battle_session_voter_id';
+  try {
+    let id = window.sessionStorage.getItem(key);
+    if (!id) {
+      const rand =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
+          : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      id = `v_${rand}`;
+      window.sessionStorage.setItem(key, id);
+    }
+    return id;
+  } catch {
+    return `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  }
+}
+
+export function getSavedPresenterUnlocked(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem('pm_battle_presenter_unlocked') === PRESENTER_PIN;
+  } catch {
+    return false;
+  }
+}
+
+export function savePresenterUnlocked(unlocked: boolean) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (unlocked) {
+      window.sessionStorage.setItem('pm_battle_presenter_unlocked', PRESENTER_PIN);
+    } else {
+      window.sessionStorage.removeItem('pm_battle_presenter_unlocked');
+    }
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+export function computeTallyFromVoterMap(
+  voterMap: Record<string, VoteOptionKey>
+): {
+  counts: Record<VoteOptionKey, number>;
+  totalVotes: number;
+  percentages: Record<VoteOptionKey, number>;
+} {
+  const counts: Record<VoteOptionKey, number> = { A: 0, B: 0, C: 0 };
+  for (const choice of Object.values(voterMap)) {
+    if (choice === 'A' || choice === 'B' || choice === 'C') {
+      counts[choice] += 1;
+    }
+  }
+  const totalVotes = counts.A + counts.B + counts.C;
+  const pctA = totalVotes > 0 ? Math.round((counts.A / totalVotes) * 100) : 0;
+  const pctB = totalVotes > 0 ? Math.round((counts.B / totalVotes) * 100) : 0;
+  const pctC = totalVotes > 0 ? Math.max(0, 100 - pctA - pctB) : 0;
+  return {
+    counts,
+    totalVotes,
+    percentages: { A: pctA, B: pctB, C: pctC },
+  };
 }
 
 export function createLocalInitialState(roundId = 1): UnifiedBattleState {
@@ -68,7 +129,7 @@ export function createLocalInitialState(roundId = 1): UnifiedBattleState {
     roundId,
     phase: 'lobby',
     waveIndex: 0,
-    waveStartedAt: null,
+    waveStartTimestamp: null,
     resolveStartedAt: null,
     waveDurationMs: WAVE_DURATION_MS,
     resolveDurationMs: RESOLVE_DURATION_MS,
@@ -84,25 +145,14 @@ export function createLocalInitialState(roundId = 1): UnifiedBattleState {
   };
 }
 
-/**
- * Resolves a wave locally when offline, weak internet, or solo fallback is active.
- */
 export function resolveWaveLocally(
   prev: UnifiedBattleState,
   localChoice: VoteOptionKey | null,
   now: number
 ): UnifiedBattleState {
   const question = BATTLE_QUESTIONS[prev.waveIndex] || BATTLE_QUESTIONS[0];
-  const counts: Record<VoteOptionKey, number> = { A: 0, B: 0, C: 0 };
-  if (localChoice) {
-    counts[localChoice] = 1;
-  }
-  const totalVotes = localChoice ? 1 : 0;
-  const percentages: Record<VoteOptionKey, number> = {
-    A: localChoice === 'A' ? 100 : 0,
-    B: localChoice === 'B' ? 100 : 0,
-    C: localChoice === 'C' ? 100 : 0,
-  };
+  const voterMap: Record<string, VoteOptionKey> = localChoice ? { local: localChoice } : {};
+  const { counts, totalVotes, percentages } = computeTallyFromVoterMap(voterMap);
   const correctPct = localChoice === question.correctOption ? 100 : 0;
 
   const isFinalWave = prev.waveIndex >= BATTLE_QUESTIONS.length - 1;
@@ -175,7 +225,7 @@ function broadcastLocalState(state: UnifiedBattleState) {
     ch.postMessage({ type: 'battle-sync', state });
     ch.close();
   } catch {
-    // Ignore BroadcastChannel errors
+    // Ignore BroadcastChannel issues
   }
 }
 
@@ -204,23 +254,6 @@ export function subscribeBroadcastBattle(
 }
 
 export async function fetchLiveBattleState(): Promise<UnifiedBattleState | null> {
-  // Optional Firebase Realtime DB direct endpoint if configured
-  if (FIREBASE_DB_URL) {
-    try {
-      const fbRes = await fetchWithTimeout(`${FIREBASE_DB_URL.replace(/\/+$/, '')}/battle.json`, {
-        cache: 'no-store',
-      });
-      if (fbRes.ok) {
-        const fbData = await fbRes.json();
-        if (fbData && typeof fbData.waveIndex === 'number') {
-          return fbData as UnifiedBattleState;
-        }
-      }
-    } catch {
-      // Fallback to /api/battle
-    }
-  }
-
   try {
     const res = await fetchWithTimeout('/api/battle', { cache: 'no-store' });
     if (res.ok) {
@@ -229,18 +262,35 @@ export async function fetchLiveBattleState(): Promise<UnifiedBattleState | null>
       return data;
     }
   } catch {
-    // Offline or weak network
+    // Offline fallback handled cleanly by caller
   }
   return null;
 }
 
+/**
+ * Sends presenter actions (authenticated with PIN 5273) or independent voter path writes.
+ * If VITE_FIREBASE_DATABASE_URL is configured, also mirrors the voter's own path
+ * `votes/wave_{roundId}_{waveIndex}/{voterId}.json` for zero-contention realtime aggregation.
+ */
 export async function sendBattleAction(
   payload:
-    | { action: 'start' }
-    | { action: 'reset' }
-    | { action: 'force-next' }
+    | { action: 'start'; pin: string }
+    | { action: 'reset'; pin: string }
+    | { action: 'force-next'; pin: string }
     | { action: 'vote'; voterId: string; waveIndex: number; roundId: number; choice: VoteOptionKey }
 ): Promise<UnifiedBattleState | null> {
+  if (payload.action === 'vote' && FIREBASE_DB_URL) {
+    const base = FIREBASE_DB_URL.replace(/\/+$/, '');
+    const voterPath = `${base}/votes/wave_${payload.roundId}_${payload.waveIndex}/${encodeURIComponent(
+      payload.voterId
+    )}.json`;
+    fetchWithTimeout(voterPath, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload.choice),
+    }).catch(() => {});
+  }
+
   try {
     const res = await fetchWithTimeout('/api/battle', {
       method: 'POST',

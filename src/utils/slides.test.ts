@@ -10,6 +10,8 @@ import {
   getSlideVisualWidgetType,
 } from './presentationHelpers';
 import {
+  PRESENTER_PIN,
+  computeTallyFromVoterMap,
   createLocalInitialState,
   resolveWaveLocally,
   WAVE_DURATION_MS,
@@ -174,16 +176,29 @@ test('Battle damage scales between 25 and 40 HP and Wave 8 guarantees decisive 0
   assert.equal(finalTieKO.nextZombieHp, 45);
 });
 
-test('Unified 10s battle timer and local offline fallback resolve cleanly', () => {
+test('Unified 10s battle timer, PIN 5273, and 35-voter independent map tally resolve accurately', () => {
+  assert.equal(PRESENTER_PIN, '5273');
   assert.equal(WAVE_DURATION_MS, 10_000);
   assert.equal(RESOLVE_DURATION_MS, 4_000);
+
+  // Simulate 35 simultaneous voters writing to independent voterId keys
+  const voterMap: Record<string, 'A' | 'B' | 'C'> = {};
+  for (let i = 1; i <= 25; i++) voterMap[`v_${i}`] = 'A';
+  for (let i = 26; i <= 32; i++) voterMap[`v_${i}`] = 'B';
+  for (let i = 33; i <= 35; i++) voterMap[`v_${i}`] = 'C';
+
+  const tally = computeTallyFromVoterMap(voterMap);
+  assert.equal(tally.totalVotes, 35);
+  assert.equal(tally.counts.A, 25);
+  assert.equal(tally.counts.B, 7);
+  assert.equal(tally.counts.C, 3);
+  assert.equal(tally.percentages.A + tally.percentages.B + tally.percentages.C, 100);
 
   const init = createLocalInitialState(1);
   assert.equal(init.knightHp, 100);
   assert.equal(init.zombieHp, 100);
   assert.equal(init.phase, 'lobby');
 
-  // Solo/offline player chooses correct option 'A' on Wave 1
   const resolved = resolveWaveLocally({ ...init, phase: 'voting', waveIndex: 0 }, 'A', Date.now());
   assert.equal(resolved.phase, 'resolving');
   assert.equal(resolved.lastResolution?.attacker, 'knight');
