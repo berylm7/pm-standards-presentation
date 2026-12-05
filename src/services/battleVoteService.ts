@@ -1,84 +1,59 @@
-import { VoteOptionKey } from '../data/battleQuestions';
+import { BATTLE_QUESTIONS, VoteOptionKey } from '../data/battleQuestions';
+import { resolveWaveBattleState } from '../utils/presentationHelpers';
 
-export interface BattleSessionState {
-  sessionId: string;
+export type BattlePhase = 'lobby' | 'voting' | 'resolving' | 'finished';
+
+export interface WaveResolutionSnapshot {
   waveIndex: number;
-  roundNonce: number;
-  questionText: string;
-  options: Record<VoteOptionKey, string>;
-  status: 'open' | 'resolved';
+  attacker: 'knight' | 'zombie';
+  struckTarget: 'knight' | 'zombie';
+  damage: number;
+  correctPercentage: number;
+  isCritical: boolean;
+  isFinishingBlow: boolean;
   counts: Record<VoteOptionKey, number>;
-  total: number;
   percentages: Record<VoteOptionKey, number>;
+  totalVotes: number;
+}
+
+export interface BattleHistoryItem {
+  waveId: number;
+  attacker: 'knight' | 'zombie';
+  damage: number;
+  correctPercentage: number;
+  isFinishingBlow: boolean;
+}
+
+export interface UnifiedBattleState {
+  roundId: number;
+  phase: BattlePhase;
+  waveIndex: number;
+  waveStartedAt: number | null;
+  resolveStartedAt: number | null;
+  waveDurationMs: number;
+  resolveDurationMs: number;
+  knightHp: number;
+  zombieHp: number;
+  counts: Record<VoteOptionKey, number>;
+  totalVotes: number;
+  percentages: Record<VoteOptionKey, number>;
+  lastResolution: WaveResolutionSnapshot | null;
+  history: BattleHistoryItem[];
+  serverTime: number;
   updatedAt: number;
 }
 
-const STORAGE_PREFIX = 'pm_battle_session_v1_';
-const CHANNEL_NAME = 'pm_battle_live_channel_v1';
+export const WAVE_DURATION_MS = 10_000;
+export const RESOLVE_DURATION_MS = 4_000;
+export const KNIGHT_MAX_HP = 100;
+export const ZOMBIE_MAX_HP = 100;
 
-function getBroadcastChannel(): BroadcastChannel | null {
-  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
-    return null;
-  }
-  try {
-    return new BroadcastChannel(CHANNEL_NAME);
-  } catch {
-    return null;
-  }
-}
-
-export function computeVotePercentages(counts: Record<VoteOptionKey, number>): {
-  total: number;
-  percentages: Record<VoteOptionKey, number>;
-} {
-  const total = counts.A + counts.B + counts.C;
-  if (total <= 0) {
-    return { total: 0, percentages: { A: 0, B: 0, C: 0 } };
-  }
-  const pctA = Math.round((counts.A / total) * 100);
-  const pctB = Math.round((counts.B / total) * 100);
-  const pctC = Math.max(0, 100 - pctA - pctB);
-  return {
-    total,
-    percentages: { A: pctA, B: pctB, C: pctC },
-  };
-}
-
-function readLocalSession(sessionId: string): BattleSessionState | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${sessionId}`);
-    if (!raw) return null;
-    return JSON.parse(raw) as BattleSessionState;
-  } catch {
-    return null;
-  }
-}
-
-function writeLocalSession(state: BattleSessionState) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(`${STORAGE_PREFIX}${state.sessionId}`, JSON.stringify(state));
-    const ch = getBroadcastChannel();
-    ch?.postMessage({ type: 'session-update', state });
-    ch?.close();
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-export function generateSessionCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let out = 'PM';
-  for (let i = 0; i < 4; i++) {
-    out += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return out;
-}
+const CHANNEL_NAME = 'pm_unified_battle_v2';
+const FIREBASE_DB_URL = (import.meta as any).env?.VITE_FIREBASE_DATABASE_URL as string | undefined;
 
 export function getOrCreateVoterId(): string {
   if (typeof window === 'undefined') return `v_${Math.random().toString(36).slice(2, 10)}`;
-  const key = 'pm_battle_voter_id';
+  const key = 'pm_battle_unified_voter_id';
   let id = window.localStorage.getItem(key);
   if (!id) {
     id = `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -87,151 +62,198 @@ export function getOrCreateVoterId(): string {
   return id;
 }
 
-export async function syncPresenterWave(params: {
-  sessionId: string;
-  waveIndex: number;
-  roundNonce: number;
-  questionText: string;
-  options: Record<VoteOptionKey, string>;
-  status: 'open' | 'resolved';
-  resetCounts?: boolean;
-}): Promise<BattleSessionState> {
-  const existing = readLocalSession(params.sessionId);
-  const counts: Record<VoteOptionKey, number> =
-    params.resetCounts || !existing || existing.waveIndex !== params.waveIndex || existing.roundNonce !== params.roundNonce
-      ? { A: 0, B: 0, C: 0 }
-      : existing.counts;
+export function createLocalInitialState(roundId = 1): UnifiedBattleState {
+  const now = Date.now();
+  return {
+    roundId,
+    phase: 'lobby',
+    waveIndex: 0,
+    waveStartedAt: null,
+    resolveStartedAt: null,
+    waveDurationMs: WAVE_DURATION_MS,
+    resolveDurationMs: RESOLVE_DURATION_MS,
+    knightHp: KNIGHT_MAX_HP,
+    zombieHp: ZOMBIE_MAX_HP,
+    counts: { A: 0, B: 0, C: 0 },
+    totalVotes: 0,
+    percentages: { A: 0, B: 0, C: 0 },
+    lastResolution: null,
+    history: [],
+    serverTime: now,
+    updatedAt: now,
+  };
+}
 
-  const { total, percentages } = computeVotePercentages(counts);
-  const localFallback: BattleSessionState = {
-    sessionId: params.sessionId,
-    waveIndex: params.waveIndex,
-    roundNonce: params.roundNonce,
-    questionText: params.questionText,
-    options: params.options,
-    status: params.status,
+/**
+ * Resolves a wave locally when offline, weak internet, or solo fallback is active.
+ */
+export function resolveWaveLocally(
+  prev: UnifiedBattleState,
+  localChoice: VoteOptionKey | null,
+  now: number
+): UnifiedBattleState {
+  const question = BATTLE_QUESTIONS[prev.waveIndex] || BATTLE_QUESTIONS[0];
+  const counts: Record<VoteOptionKey, number> = { A: 0, B: 0, C: 0 };
+  if (localChoice) {
+    counts[localChoice] = 1;
+  }
+  const totalVotes = localChoice ? 1 : 0;
+  const percentages: Record<VoteOptionKey, number> = {
+    A: localChoice === 'A' ? 100 : 0,
+    B: localChoice === 'B' ? 100 : 0,
+    C: localChoice === 'C' ? 100 : 0,
+  };
+  const correctPct = localChoice === question.correctOption ? 100 : 0;
+
+  const isFinalWave = prev.waveIndex >= BATTLE_QUESTIONS.length - 1;
+  const resolved = resolveWaveBattleState({
+    knightHp: prev.knightHp,
+    zombieHp: prev.zombieHp,
+    correctPercentage: correctPct,
+    isFinalWave,
+  });
+
+  const struckTarget: 'knight' | 'zombie' =
+    resolved.isFinishingBlow && resolved.finisherLoser
+      ? resolved.finisherLoser
+      : resolved.outcome.attacker === 'knight'
+      ? 'zombie'
+      : 'knight';
+
+  const finalAttacker: 'knight' | 'zombie' = struckTarget === 'zombie' ? 'knight' : 'zombie';
+
+  return {
+    ...prev,
+    phase: 'resolving',
+    resolveStartedAt: now,
+    knightHp: resolved.nextKnightHp,
+    zombieHp: resolved.nextZombieHp,
     counts,
-    total,
+    totalVotes,
     percentages,
-    updatedAt: Date.now(),
-  };
-
-  writeLocalSession(localFallback);
-
-  try {
-    const res = await fetch('/api/battle', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'sync-presenter',
-        ...params,
-      }),
-    });
-    if (res.ok) {
-      const serverState = (await res.json()) as BattleSessionState;
-      writeLocalSession(serverState);
-      return serverState;
-    }
-  } catch {
-    // Offline fallback stays active seamlessly
-  }
-
-  return localFallback;
-}
-
-export async function fetchBattleSession(sessionId: string): Promise<BattleSessionState | null> {
-  try {
-    const res = await fetch(`/api/battle?sessionId=${encodeURIComponent(sessionId)}`, {
-      cache: 'no-store',
-    });
-    if (res.ok) {
-      const data = (await res.json()) as BattleSessionState;
-      if (data && data.sessionId) {
-        writeLocalSession(data);
-        return data;
-      }
-    }
-  } catch {
-    // Fallback to local storage / BroadcastChannel
-  }
-  return readLocalSession(sessionId);
-}
-
-export async function castAudienceVote(params: {
-  sessionId: string;
-  waveIndex: number;
-  roundNonce: number;
-  choice: VoteOptionKey;
-  voterId: string;
-}): Promise<BattleSessionState | null> {
-  // Update local fallback first for same-device multi-tab instant UX
-  const existing = readLocalSession(params.sessionId);
-  if (existing && existing.waveIndex === params.waveIndex && existing.status === 'open') {
-    const voterKey = `${STORAGE_PREFIX}voter_${params.sessionId}_${params.waveIndex}_${params.roundNonce}`;
-    const prevChoice = window.localStorage.getItem(voterKey) as VoteOptionKey | null;
-    const nextCounts = { ...existing.counts };
-    if (prevChoice && nextCounts[prevChoice] > 0) {
-      nextCounts[prevChoice] -= 1;
-    }
-    nextCounts[params.choice] += 1;
-    window.localStorage.setItem(voterKey, params.choice);
-    const { total, percentages } = computeVotePercentages(nextCounts);
-    writeLocalSession({
-      ...existing,
-      counts: nextCounts,
-      total,
+    lastResolution: {
+      waveIndex: prev.waveIndex,
+      attacker: finalAttacker,
+      struckTarget,
+      damage: resolved.appliedDamage,
+      correctPercentage: correctPct,
+      isCritical: resolved.outcome.isCritical || resolved.isFinishingBlow,
+      isFinishingBlow: resolved.isFinishingBlow,
+      counts,
       percentages,
-      updatedAt: Date.now(),
-    });
+      totalVotes,
+    },
+    history: [
+      ...prev.history,
+      {
+        waveId: prev.waveIndex + 1,
+        attacker: finalAttacker,
+        damage: resolved.appliedDamage,
+        correctPercentage: correctPct,
+        isFinishingBlow: resolved.isFinishingBlow,
+      },
+    ],
+    serverTime: now,
+    updatedAt: now,
+  };
+}
+
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 2200) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function broadcastLocalState(state: UnifiedBattleState) {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+  try {
+    const ch = new BroadcastChannel(CHANNEL_NAME);
+    ch.postMessage({ type: 'battle-sync', state });
+    ch.close();
+  } catch {
+    // Ignore BroadcastChannel errors
+  }
+}
+
+export function subscribeBroadcastBattle(
+  onState: (state: UnifiedBattleState) => void
+): () => void {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+    return () => {};
+  }
+  let ch: BroadcastChannel | null = null;
+  try {
+    ch = new BroadcastChannel(CHANNEL_NAME);
+    const listener = (ev: MessageEvent) => {
+      if (ev.data?.type === 'battle-sync' && ev.data?.state) {
+        onState(ev.data.state as UnifiedBattleState);
+      }
+    };
+    ch.addEventListener('message', listener);
+    return () => {
+      ch?.removeEventListener('message', listener);
+      ch?.close();
+    };
+  } catch {
+    return () => {};
+  }
+}
+
+export async function fetchLiveBattleState(): Promise<UnifiedBattleState | null> {
+  // Optional Firebase Realtime DB direct endpoint if configured
+  if (FIREBASE_DB_URL) {
+    try {
+      const fbRes = await fetchWithTimeout(`${FIREBASE_DB_URL.replace(/\/+$/, '')}/battle.json`, {
+        cache: 'no-store',
+      });
+      if (fbRes.ok) {
+        const fbData = await fbRes.json();
+        if (fbData && typeof fbData.waveIndex === 'number') {
+          return fbData as UnifiedBattleState;
+        }
+      }
+    } catch {
+      // Fallback to /api/battle
+    }
   }
 
   try {
-    const res = await fetch('/api/battle', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'cast-vote',
-        ...params,
-      }),
-    });
+    const res = await fetchWithTimeout('/api/battle', { cache: 'no-store' });
     if (res.ok) {
-      const serverState = (await res.json()) as BattleSessionState;
-      writeLocalSession(serverState);
-      return serverState;
+      const data = (await res.json()) as UnifiedBattleState;
+      broadcastLocalState(data);
+      return data;
     }
   } catch {
-    // Keep local state if offline
+    // Offline or weak network
   }
-
-  return readLocalSession(params.sessionId);
+  return null;
 }
 
-export function subscribeLocalBattleUpdates(
-  sessionId: string,
-  onUpdate: (state: BattleSessionState) => void
-): () => void {
-  const ch = getBroadcastChannel();
-  const handleMessage = (ev: MessageEvent) => {
-    if (ev.data?.type === 'session-update' && ev.data?.state?.sessionId === sessionId) {
-      onUpdate(ev.data.state as BattleSessionState);
+export async function sendBattleAction(
+  payload:
+    | { action: 'start' }
+    | { action: 'reset' }
+    | { action: 'force-next' }
+    | { action: 'vote'; voterId: string; waveIndex: number; roundId: number; choice: VoteOptionKey }
+): Promise<UnifiedBattleState | null> {
+  try {
+    const res = await fetchWithTimeout('/api/battle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as UnifiedBattleState;
+      broadcastLocalState(data);
+      return data;
     }
-  };
-  ch?.addEventListener('message', handleMessage);
-
-  const handleStorage = (ev: StorageEvent) => {
-    if (ev.key === `${STORAGE_PREFIX}${sessionId}` && ev.newValue) {
-      try {
-        onUpdate(JSON.parse(ev.newValue) as BattleSessionState);
-      } catch {
-        // Ignore malformed
-      }
-    }
-  };
-  window.addEventListener('storage', handleStorage);
-
-  return () => {
-    ch?.removeEventListener('message', handleMessage);
-    ch?.close();
-    window.removeEventListener('storage', handleStorage);
-  };
+  } catch {
+    // Offline fallback handled by caller
+  }
+  return null;
 }

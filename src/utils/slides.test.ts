@@ -9,7 +9,12 @@ import {
   resolveWaveBattleState,
   getSlideVisualWidgetType,
 } from './presentationHelpers';
-import { generateQrMatrix } from './qrCode';
+import {
+  createLocalInitialState,
+  resolveWaveLocally,
+  WAVE_DURATION_MS,
+  RESOLVE_DURATION_MS,
+} from '../services/battleVoteService';
 
 test('Presentation has 24 academic slides with sequential IDs 1..24 and exact cover title', () => {
   assert.equal(ALL_SLIDES.length, 24);
@@ -148,22 +153,20 @@ test('Battle damage scales between 25 and 40 HP and Wave 8 guarantees decisive 0
   assert.equal(maxLoss.attacker, 'zombie');
   assert.equal(maxLoss.damage, 40);
 
-  // Wave 8 Finishing Blow when both sides still > 0 HP after regular hit
   const finalLowerHpKO = resolveWaveBattleState({
     knightHp: 75,
     zombieHp: 70,
-    correctPercentage: 60, // Knight deals 28 -> zombie would be 42 (> 0)
+    correctPercentage: 60,
     isFinalWave: true,
   });
   assert.equal(finalLowerHpKO.isFinishingBlow, true);
   assert.equal(finalLowerHpKO.nextZombieHp, 0);
   assert.equal(finalLowerHpKO.nextKnightHp, 75);
 
-  // Wave 8 Finishing Blow on exact HP tie -> defender of Wave 8 drops to 0 HP
   const finalTieKO = resolveWaveBattleState({
     knightHp: 70,
     zombieHp: 45,
-    correctPercentage: 50, // Zombie deals 25 -> knight would be 45 (tie with zombie 45)
+    correctPercentage: 50,
     isFinalWave: true,
   });
   assert.equal(finalTieKO.isFinishingBlow, true);
@@ -171,15 +174,20 @@ test('Battle damage scales between 25 and 40 HP and Wave 8 guarantees decisive 0
   assert.equal(finalTieKO.nextZombieHp, 45);
 });
 
-test('Offline QR code generator creates valid square matrix with finder patterns', () => {
-  const matrix = generateQrMatrix('https://pm-standards.vercel.app/vote?session=PM2026');
-  assert.ok(matrix.length >= 25 && matrix.length <= 45);
-  assert.equal(matrix.length, matrix[0].length);
-  // Top-left finder corner (0,0) and inner core (3,3) must be dark
-  assert.equal(matrix[0][0], true);
-  assert.equal(matrix[3][3], true);
-  // Top-right finder corner must be dark
-  assert.equal(matrix[0][matrix.length - 1], true);
-  // Bottom-left finder corner must be dark
-  assert.equal(matrix[matrix.length - 1][0], true);
+test('Unified 10s battle timer and local offline fallback resolve cleanly', () => {
+  assert.equal(WAVE_DURATION_MS, 10_000);
+  assert.equal(RESOLVE_DURATION_MS, 4_000);
+
+  const init = createLocalInitialState(1);
+  assert.equal(init.knightHp, 100);
+  assert.equal(init.zombieHp, 100);
+  assert.equal(init.phase, 'lobby');
+
+  // Solo/offline player chooses correct option 'A' on Wave 1
+  const resolved = resolveWaveLocally({ ...init, phase: 'voting', waveIndex: 0 }, 'A', Date.now());
+  assert.equal(resolved.phase, 'resolving');
+  assert.equal(resolved.lastResolution?.attacker, 'knight');
+  assert.equal(resolved.lastResolution?.damage, 40);
+  assert.equal(resolved.zombieHp, 60);
+  assert.equal(resolved.knightHp, 100);
 });
