@@ -6,6 +6,7 @@ import {
   deriveConciseBullets,
   formatAcademicBreadcrumb,
   calculateBattleOutcome,
+  resolveWaveBattleState,
   getSlideVisualWidgetType,
 } from './presentationHelpers';
 import { generateQrMatrix } from './qrCode';
@@ -117,30 +118,57 @@ test('Every slide produces 3 to 4 distinct concise subheading items with zero in
   }
 });
 
-test('Battle of Standards has all 8 exact questions with expected correct options', () => {
+test('Battle of Standards has all 8 unique questions with expected correct options', () => {
   assert.equal(BATTLE_QUESTIONS.length, 8);
   const expectedCorrect = ['A', 'B', 'A', 'B', 'A', 'A', 'A', 'A'];
+  const seenQuestions = new Set<string>();
   BATTLE_QUESTIONS.forEach((q, idx) => {
     assert.equal(q.id, idx + 1);
     assert.equal(q.correctOption, expectedCorrect[idx]);
     assert.ok(q.options.A && q.options.B && q.options.C);
+    assert.equal(seenQuestions.has(q.question.trim()), false, `Duplicate question: ${q.question}`);
+    seenQuestions.add(q.question.trim());
   });
 });
 
-test('Battle damage calculation follows >50% majority rule and scales proportionally', () => {
-  const highCorrect = calculateBattleOutcome(92);
-  const midCorrect = calculateBattleOutcome(60);
-  const tie = calculateBattleOutcome(50);
-  const lowCorrect = calculateBattleOutcome(20);
+test('Battle damage scales between 25 and 40 HP and Wave 8 guarantees decisive 0 HP finish', () => {
+  const minWin = calculateBattleOutcome(51);
+  const maxWin = calculateBattleOutcome(100);
+  const tieLoss = calculateBattleOutcome(50);
+  const maxLoss = calculateBattleOutcome(0);
 
-  assert.equal(highCorrect.attacker, 'knight');
-  assert.equal(midCorrect.attacker, 'knight');
-  assert.ok(highCorrect.damage > midCorrect.damage, 'Higher correct % must deal more damage');
-  assert.equal(highCorrect.isCritical, true);
+  assert.equal(minWin.attacker, 'knight');
+  assert.equal(minWin.damage, 25);
+  assert.equal(maxWin.attacker, 'knight');
+  assert.equal(maxWin.damage, 40);
+  assert.equal(maxWin.isCritical, true);
 
-  assert.equal(tie.attacker, 'zombie', '50% is not > 50% majority so zombie attacks');
-  assert.equal(lowCorrect.attacker, 'zombie');
-  assert.ok(lowCorrect.damage > tie.damage, 'Higher wrong % must deal more damage to knight');
+  assert.equal(tieLoss.attacker, 'zombie');
+  assert.equal(tieLoss.damage, 25);
+  assert.equal(maxLoss.attacker, 'zombie');
+  assert.equal(maxLoss.damage, 40);
+
+  // Wave 8 Finishing Blow when both sides still > 0 HP after regular hit
+  const finalLowerHpKO = resolveWaveBattleState({
+    knightHp: 75,
+    zombieHp: 70,
+    correctPercentage: 60, // Knight deals 28 -> zombie would be 42 (> 0)
+    isFinalWave: true,
+  });
+  assert.equal(finalLowerHpKO.isFinishingBlow, true);
+  assert.equal(finalLowerHpKO.nextZombieHp, 0);
+  assert.equal(finalLowerHpKO.nextKnightHp, 75);
+
+  // Wave 8 Finishing Blow on exact HP tie -> defender of Wave 8 drops to 0 HP
+  const finalTieKO = resolveWaveBattleState({
+    knightHp: 70,
+    zombieHp: 45,
+    correctPercentage: 50, // Zombie deals 25 -> knight would be 45 (tie with zombie 45)
+    isFinalWave: true,
+  });
+  assert.equal(finalTieKO.isFinishingBlow, true);
+  assert.equal(finalTieKO.nextKnightHp, 0);
+  assert.equal(finalTieKO.nextZombieHp, 45);
 });
 
 test('Offline QR code generator creates valid square matrix with finder patterns', () => {

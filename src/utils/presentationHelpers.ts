@@ -26,6 +26,15 @@ export interface BattleDamageOutcome {
   isCritical: boolean;
 }
 
+export interface WaveResolutionResult {
+  outcome: BattleDamageOutcome;
+  nextKnightHp: number;
+  nextZombieHp: number;
+  appliedDamage: number;
+  isFinishingBlow: boolean;
+  finisherLoser: 'knight' | 'zombie' | null;
+}
+
 export interface SpeakerNotesData {
   detailedExplanation: string;
   talkingPoints: string[];
@@ -35,32 +44,94 @@ export interface SpeakerNotesData {
 
 /**
  * Pure deterministic Battle of Standards damage calculation.
- * Rule: If correct vote percentage > 50%, the Knight attacks the Book Zombie
- * with damage proportional to the correct percentage. Otherwise, the Book Zombie
- * attacks the Knight with damage proportional to the wrong percentage.
+ * Rule: Starting HP is 100 for both Knight and Book Zombie.
+ * If correct vote percentage > 50%, Knight attacks Book Zombie with damage
+ * scaling smoothly from 25 HP (at 51%) up to 40 HP (at 100%).
+ * Otherwise, Book Zombie attacks Knight with damage scaling from 25 HP (at 50% wrong)
+ * up to 40 HP (at 100% wrong).
  */
 export function calculateBattleOutcome(correctPercentage: number): BattleDamageOutcome {
   const clamped = Math.max(0, Math.min(100, Math.round(correctPercentage)));
   const wrongPercentage = 100 - clamped;
 
   if (clamped > 50) {
-    const damage = Math.max(12, Math.round(clamped * 0.25));
+    const damage = Math.round(25 + ((clamped - 51) / 49) * 15);
     return {
       attacker: 'knight',
-      damage,
+      damage: Math.max(25, Math.min(40, damage)),
       correctPercentage: clamped,
       wrongPercentage,
       isCritical: clamped >= 85,
     };
   }
 
-  const damage = Math.max(12, Math.round(wrongPercentage * 0.25));
+  const damage = Math.round(25 + ((wrongPercentage - 50) / 50) * 15);
   return {
     attacker: 'zombie',
-    damage,
+    damage: Math.max(25, Math.min(40, damage)),
     correctPercentage: clamped,
     wrongPercentage,
     isCritical: wrongPercentage >= 85,
+  };
+}
+
+/**
+ * Resolves a single wave's HP transition.
+ * On the 8th (final) wave, if neither side has reached 0 HP after applying damage,
+ * a guaranteed Finishing Blow ("الضربة القاضية") drops the lower-HP combatant
+ * (or the defender of the final wave on a tie) directly to 0 HP so every battle
+ * ends with a decisive winner and loser.
+ */
+export function resolveWaveBattleState(params: {
+  knightHp: number;
+  zombieHp: number;
+  correctPercentage: number;
+  isFinalWave: boolean;
+}): WaveResolutionResult {
+  const outcome = calculateBattleOutcome(params.correctPercentage);
+  let nextKnightHp =
+    outcome.attacker === 'zombie'
+      ? Math.max(0, params.knightHp - outcome.damage)
+      : params.knightHp;
+  let nextZombieHp =
+    outcome.attacker === 'knight'
+      ? Math.max(0, params.zombieHp - outcome.damage)
+      : params.zombieHp;
+
+  let appliedDamage = outcome.damage;
+  let isFinishingBlow = false;
+  let finisherLoser: 'knight' | 'zombie' | null = null;
+
+  if (params.isFinalWave && nextKnightHp > 0 && nextZombieHp > 0) {
+    isFinishingBlow = true;
+    if (nextKnightHp < nextZombieHp) {
+      finisherLoser = 'knight';
+      appliedDamage = params.knightHp;
+      nextKnightHp = 0;
+    } else if (nextZombieHp < nextKnightHp) {
+      finisherLoser = 'zombie';
+      appliedDamage = params.zombieHp;
+      nextZombieHp = 0;
+    } else {
+      // Exact HP tie on Wave 8: loser of the final wave takes the finishing blow
+      finisherLoser = outcome.attacker === 'knight' ? 'zombie' : 'knight';
+      if (finisherLoser === 'zombie') {
+        appliedDamage = params.zombieHp;
+        nextZombieHp = 0;
+      } else {
+        appliedDamage = params.knightHp;
+        nextKnightHp = 0;
+      }
+    }
+  }
+
+  return {
+    outcome,
+    nextKnightHp,
+    nextZombieHp,
+    appliedDamage,
+    isFinishingBlow,
+    finisherLoser,
   };
 }
 
