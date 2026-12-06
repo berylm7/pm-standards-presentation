@@ -121,7 +121,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
     const coverPillars = conciseBullets.slice(0, 4);
 
     return (
-      <div className="w-full max-w-full min-h-full lg:h-full flex flex-col justify-start lg:justify-between p-4 md:p-6 lg:p-8 relative overflow-x-hidden bg-[#18181B] select-none animate-fadeIn gap-4 lg:gap-0">
+      <div className="w-full max-w-full min-h-full lg:h-full flex flex-col justify-start lg:justify-between p-4 md:p-6 lg:p-8 relative overflow-x-hidden bg-[#18181B] mobile-pan-zoom animate-fadeIn gap-4 lg:gap-0">
         {/* Top Academic Header Bar */}
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[#3F3F46] pb-3 shrink-0">
           <div className="flex items-center gap-2 bg-[#27272A] border border-[#3F3F46] px-3 sm:px-3.5 py-1.5 rounded-lg max-w-full">
@@ -282,7 +282,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
 
   // Standard Clean Academic Slide Layout (100% Open, Staggered Reveal, Zero Accordions, Zero Duplication)
   return (
-    <div className="w-full max-w-full min-h-full lg:h-full flex flex-col justify-start lg:justify-between p-4 md:p-6 lg:px-8 lg:py-5 bg-[#18181B] overflow-x-hidden select-none animate-fadeIn gap-3 lg:gap-0">
+    <div className="w-full max-w-full min-h-full lg:h-full flex flex-col justify-start lg:justify-between p-4 md:p-6 lg:px-8 lg:py-5 bg-[#18181B] overflow-x-hidden mobile-pan-zoom animate-fadeIn gap-3 lg:gap-0">
       {/* HEADER: Breadcrumb + Citation + Main Title */}
       <header className="flex flex-col gap-1.5 border-b border-[#3F3F46] pb-2.5 shrink-0 w-full max-w-full">
         <div className="flex flex-wrap items-center justify-between gap-2">

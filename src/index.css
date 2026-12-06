@@ -15,6 +15,11 @@
   }
 
   html,
+  body {
+    overscroll-behavior-x: none;
+  }
+
+  html,
   body,
   #root {
     width: 100%;
@@ -31,6 +36,7 @@
     font-family: var(--font-sans);
     background-color: #18181B;
     color: #FFFFFF;
+    touch-action: pan-x pan-y pinch-zoom;
     -webkit-tap-highlight-color: transparent;
     -webkit-overflow-scrolling: touch;
   }
@@ -394,6 +400,61 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* =========================================================
+   Mobile Touch Zoom & Smooth Horizontal Table/Diagram Scroll
+   ========================================================= */
+.mobile-pan-zoom {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.mobile-scroll-box {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y pinch-zoom;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.55) rgba(24, 24, 27, 0.75);
+  padding-bottom: 4px;
+}
+
+.mobile-scroll-box::-webkit-scrollbar {
+  height: 5px;
+}
+
+.mobile-scroll-box::-webkit-scrollbar-track {
+  background: rgba(24, 24, 27, 0.75);
+  border-radius: 9999px;
+}
+
+.mobile-scroll-box::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.55);
+  border-radius: 9999px;
+}
+
+.mobile-scroll-edge-hint {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 639px) {
+  .mobile-scroll-edge-hint::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 6px;
+    left: 0;
+    width: 24px;
+    pointer-events: none;
+    background: linear-gradient(to right, rgba(24, 24, 27, 0.85), rgba(24, 24, 27, 0));
+    border-radius: 0.75rem 0 0 0.75rem;
+    z-index: 5;
+  }
 }
 
 /* =========================================================

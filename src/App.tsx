@@ -10,8 +10,6 @@ export function App() {
   const [isNotesOpen, setIsNotesOpen] = useState(false);
   const [isOverviewOpen, setIsOverviewOpen] = useState(false);
 
-  const touchStartX = useRef<number | null>(null);
-  const touchStartY = useRef<number | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
 
   const currentSlide = ALL_SLIDES[currentSlideIndex] || ALL_SLIDES[0];
@@ -90,40 +88,6 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleNext, handlePrev, goToSlide, isNotesOpen, isOverviewOpen, currentSlide.layout]);
 
-  // Mobile Touch Swipe Navigation
-  const handleTouchStart = (e: React.TouchEvent) => {
-    const target = e.target as HTMLElement | null;
-    if (
-      target &&
-      (target.tagName === 'INPUT' ||
-        target.closest('input[type="range"]') ||
-        target.closest('button'))
-    ) {
-      touchStartX.current = null;
-      touchStartY.current = null;
-      return;
-    }
-    touchStartX.current = e.touches[0].clientX;
-    touchStartY.current = e.touches[0].clientY;
-  };
-
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX.current === null || touchStartY.current === null) return;
-    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
-    const deltaY = e.changedTouches[0].clientY - touchStartY.current;
-
-    if (Math.abs(deltaX) > Math.abs(deltaY) * 1.2 && Math.abs(deltaX) > 50) {
-      if (deltaX > 0) {
-        handleNext();
-      } else {
-        handlePrev();
-      }
-    }
-
-    touchStartX.current = null;
-    touchStartY.current = null;
-  };
-
   const currentSlideNum = currentSlideIndex + 1;
   const progressPercentage = (currentSlideNum / TOTAL_SLIDES_COUNT) * 100;
   const isBattleSlide = currentSlide.layout === 'battle-game';
@@ -132,10 +96,8 @@ export function App() {
   return (
     <main
       dir="rtl"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-      className={`w-full max-w-[100vw] min-h-[100dvh] h-[100dvh] overflow-x-hidden overflow-y-hidden text-[#FFFFFF] flex flex-col justify-between relative select-none transition-colors duration-300 ${
-        isBattleSlide ? 'bg-[#08090d]' : 'bg-[#18181B]'
+      className={`w-full max-w-[100vw] min-h-[100dvh] h-[100dvh] overflow-x-hidden overflow-y-hidden text-[#FFFFFF] flex flex-col justify-between relative transition-colors duration-300 ${
+        isBattleSlide ? 'bg-[#08090d] select-none' : 'bg-[#18181B] mobile-pan-zoom'
       }`}
     >
       {/* Main Slide Stage: Full 100dvh Dark Fantasy viewport on Battle slide */}

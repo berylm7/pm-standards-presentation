@@ -59,38 +59,45 @@ export const OpenStandardVsMethodologyTable: React.FC = () => {
         </span>
       </div>
 
-      <div className="flex-1 overflow-x-auto flex items-center">
-        <table className="w-full text-right border-collapse rounded-xl overflow-hidden bg-[#18181B] border border-[#3F3F46] text-xs">
-          <thead>
-            <tr className="bg-[#202024] border-b border-[#3F3F46]">
-              <th className="p-2.5 font-black text-[#A1A1AA]">المعيار</th>
-              <th className="p-2.5 font-black text-[#38BDF8]">المعيار (Standard)</th>
-              <th className="p-2.5 font-black text-[#10B981]">الإطار (Framework)</th>
-              <th className="p-2.5 font-black text-[#A855F7]">المنهجية (Methodology)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, idx) => (
-              <tr
-                key={idx}
-                className={`border-b border-[#27272A] last:border-0 ${
-                  r.highlight ? 'bg-[#27272A]/60' : ''
-                }`}
-              >
-                <td className="p-2.5 font-black text-[#FFFFFF] whitespace-nowrap">{r.criterion}</td>
-                <td className="p-2.5 text-[#E0F2FE] font-semibold leading-snug">
-                  <BidiText text={r.standard} />
-                </td>
-                <td className="p-2.5 text-[#D1FAE5] font-semibold leading-snug">
-                  <BidiText text={r.framework} />
-                </td>
-                <td className="p-2.5 text-[#F3E8FF] font-semibold leading-snug">
-                  <BidiText text={r.methodology} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="flex-1 flex flex-col justify-center gap-1.5 min-w-0">
+        <div className="sm:hidden flex items-center justify-end text-[10px] font-bold text-[#38BDF8]">
+          <span>اسحب الجدول أفقياً لعرض جميع الأعمدة ⇆</span>
+        </div>
+        <div className="mobile-scroll-edge-hint">
+          <div className="mobile-scroll-box">
+            <table className="w-full min-w-[440px] sm:min-w-0 text-right border-collapse rounded-xl overflow-hidden bg-[#18181B] border border-[#3F3F46] text-[10.5px] sm:text-xs">
+              <thead>
+                <tr className="bg-[#202024] border-b border-[#3F3F46]">
+                  <th className="p-1.5 sm:p-2.5 font-black text-[#A1A1AA]">المعيار</th>
+                  <th className="p-1.5 sm:p-2.5 font-black text-[#38BDF8]">المعيار (Standard)</th>
+                  <th className="p-1.5 sm:p-2.5 font-black text-[#10B981]">الإطار (Framework)</th>
+                  <th className="p-1.5 sm:p-2.5 font-black text-[#A855F7]">المنهجية (Methodology)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, idx) => (
+                  <tr
+                    key={idx}
+                    className={`border-b border-[#27272A] last:border-0 ${
+                      r.highlight ? 'bg-[#27272A]/60' : ''
+                    }`}
+                  >
+                    <td className="p-1.5 sm:p-2.5 font-black text-[#FFFFFF] whitespace-nowrap">{r.criterion}</td>
+                    <td className="p-1.5 sm:p-2.5 text-[#E0F2FE] font-semibold leading-snug">
+                      <BidiText text={r.standard} />
+                    </td>
+                    <td className="p-1.5 sm:p-2.5 text-[#D1FAE5] font-semibold leading-snug">
+                      <BidiText text={r.framework} />
+                    </td>
+                    <td className="p-1.5 sm:p-2.5 text-[#F3E8FF] font-semibold leading-snug">
+                      <BidiText text={r.methodology} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <div className="rounded-xl bg-[#18181B] border border-[#10B981]/40 px-3 py-2 text-xs text-[#F4F4F5] shrink-0">
@@ -155,48 +162,55 @@ export const SiemensImpactBoard: React.FC<{ onGoToBattle?: () => void }> = ({ on
       </div>
 
       {/* Open Before vs After Table */}
-      <div className="flex-1 overflow-x-auto flex items-center">
-        <table className="w-full text-right border-collapse rounded-xl overflow-hidden bg-[#18181B] border border-[#3F3F46] text-xs">
-          <thead>
-            <tr className="bg-[#202024] border-b border-[#3F3F46]">
-              <th className="p-2 font-black text-[#FFFFFF]">محور القياس</th>
-              <th className="p-2 font-black text-[#EF4444]">
-                <span className="inline-flex items-center gap-1">
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                  قبل التطبيق
-                </span>
-              </th>
-              <th className="p-2 font-black text-[#10B981]">
-                <span className="inline-flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  بعد PM@Siemens
-                </span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, idx) => (
-              <tr key={idx} className="border-b border-[#27272A] last:border-0">
-                <td className="p-2 font-black text-[#FFFFFF]">
-                  <div>{r.axis}</div>
-                  <span
-                    dir="ltr"
-                    className="inline-block mt-0.5 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#27272A]"
-                    style={{ color: r.color }}
-                  >
-                    {r.standard}
-                  </span>
-                </td>
-                <td className="p-2 text-[#FCA5A5] leading-snug">
-                  <BidiText text={r.before} />
-                </td>
-                <td className="p-2 text-[#D1FAE5] font-semibold leading-snug">
-                  <BidiText text={r.after} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="flex-1 flex flex-col justify-center gap-1.5 min-w-0">
+        <div className="sm:hidden flex items-center justify-end text-[10px] font-bold text-[#10B981]">
+          <span>اسحب الجدول أفقياً لعرض المقارنة كاملة ⇆</span>
+        </div>
+        <div className="mobile-scroll-edge-hint">
+          <div className="mobile-scroll-box">
+            <table className="w-full min-w-[440px] sm:min-w-0 text-right border-collapse rounded-xl overflow-hidden bg-[#18181B] border border-[#3F3F46] text-[10.5px] sm:text-xs">
+              <thead>
+                <tr className="bg-[#202024] border-b border-[#3F3F46]">
+                  <th className="p-1.5 sm:p-2 font-black text-[#FFFFFF]">محور القياس</th>
+                  <th className="p-1.5 sm:p-2 font-black text-[#EF4444]">
+                    <span className="inline-flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      قبل التطبيق
+                    </span>
+                  </th>
+                  <th className="p-1.5 sm:p-2 font-black text-[#10B981]">
+                    <span className="inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      بعد PM@Siemens
+                    </span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, idx) => (
+                  <tr key={idx} className="border-b border-[#27272A] last:border-0">
+                    <td className="p-1.5 sm:p-2 font-black text-[#FFFFFF]">
+                      <div>{r.axis}</div>
+                      <span
+                        dir="ltr"
+                        className="inline-block mt-0.5 text-[9.5px] sm:text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#27272A]"
+                        style={{ color: r.color }}
+                      >
+                        {r.standard}
+                      </span>
+                    </td>
+                    <td className="p-1.5 sm:p-2 text-[#FCA5A5] leading-snug">
+                      <BidiText text={r.before} />
+                    </td>
+                    <td className="p-1.5 sm:p-2 text-[#D1FAE5] font-semibold leading-snug">
+                      <BidiText text={r.after} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       {/* Direct Prominent CTA to Interactive Battle of Standards Game */}

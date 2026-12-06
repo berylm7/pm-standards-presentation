@@ -33,13 +33,15 @@ export const IntroFlowDiagram: React.FC = () => (
       </span>
     </div>
 
-    <div className="flex-1 flex items-center justify-center min-h-0">
-      <svg
-        viewBox="0 0 540 250"
-        className="w-full h-auto max-h-[260px] select-none"
-        role="img"
-        aria-label="مخطط التحول من فوضى المشاريع إلى النجاح عبر المعايير الدولية"
-      >
+    <div className="flex-1 flex items-center justify-center min-h-0 min-w-0">
+      <div className="mobile-scroll-edge-hint">
+        <div className="mobile-scroll-box">
+          <svg
+            viewBox="0 0 540 250"
+            className="w-full min-w-[460px] sm:min-w-0 h-auto max-h-[260px] select-none"
+            role="img"
+            aria-label="مخطط التحول من فوضى المشاريع إلى النجاح عبر المعايير الدولية"
+          >
         {/* Right Node: Project Chaos */}
         <rect x="372" y="42" width="152" height="156" rx="16" fill="#18181B" stroke="#EF4444" strokeWidth="2.2" />
         <text x="448" y="72" textAnchor="middle" fill="#EF4444" fontSize="13" fontWeight="800">
@@ -111,6 +113,8 @@ export const IntroFlowDiagram: React.FC = () => (
           (نضج مؤسسي مستدام)
         </text>
       </svg>
+        </div>
+      </div>
     </div>
 
     <div className="rounded-xl bg-[#18181B] border border-[#3F3F46] px-3.5 py-2.5 text-xs text-[#F4F4F5] flex items-center gap-2 shrink-0">
@@ -137,13 +141,15 @@ export const ProjectTriangleAndLanguageDiagram: React.FC = () => (
       </span>
     </div>
 
-    <div className="flex-1 flex items-center justify-center min-h-0">
-      <svg
-        viewBox="0 0 520 220"
-        className="w-full h-auto max-h-[220px] select-none"
-        role="img"
-        aria-label="مثلث إدارة المشاريع وتوحيد اللغة المهنية"
-      >
+    <div className="flex-1 flex items-center justify-center min-h-0 min-w-0">
+      <div className="mobile-scroll-edge-hint">
+        <div className="mobile-scroll-box">
+          <svg
+            viewBox="0 0 520 220"
+            className="w-full min-w-[440px] sm:min-w-0 h-auto max-h-[220px] select-none"
+            role="img"
+            aria-label="مثلث إدارة المشاريع وتوحيد اللغة المهنية"
+          >
         <polygon
           points="260,26 424,192 96,192"
           fill="#18181B"
@@ -188,6 +194,8 @@ export const ProjectTriangleAndLanguageDiagram: React.FC = () => (
           القيمة والأثر
         </text>
       </svg>
+        </div>
+      </div>
     </div>
 
     {/* Dedicated Banner: Importance of Unifying Global Work Language */}
@@ -300,13 +308,15 @@ export const IpmaCompetenceTriadDiagram: React.FC = () => (
       </span>
     </div>
 
-    <div className="flex-1 flex items-center justify-center min-h-0">
-      <svg
-        viewBox="0 0 540 245"
-        className="w-full h-auto max-h-[250px] select-none"
-        role="img"
-        aria-label="مخطط كفاءات IPMA ICB الثلاثة"
-      >
+    <div className="flex-1 flex items-center justify-center min-h-0 min-w-0">
+      <div className="mobile-scroll-edge-hint">
+        <div className="mobile-scroll-box">
+          <svg
+            viewBox="0 0 540 245"
+            className="w-full min-w-[460px] sm:min-w-0 h-auto max-h-[250px] select-none"
+            role="img"
+            aria-label="مخطط كفاءات IPMA ICB الثلاثة"
+          >
         {/* Converging animated lines to bottom Manager Hub */}
         <line x1="445" y1="142" x2="270" y2="196" stroke="#38BDF8" strokeWidth="2.4" className="animate-svg-flow" />
         <line x1="270" y1="142" x2="270" y2="188" stroke="#10B981" strokeWidth="2.4" className="animate-svg-flow" />
@@ -369,6 +379,8 @@ export const IpmaCompetenceTriadDiagram: React.FC = () => (
           IPMA 4-Level Certification: Level D ◄ C ◄ B ◄ A
         </text>
       </svg>
+        </div>
+      </div>
     </div>
   </div>
 );
@@ -390,13 +402,15 @@ export const IsoEvolutionFlowDiagram: React.FC = () => (
       </span>
     </div>
 
-    <div className="flex-1 flex items-center justify-center min-h-0">
-      <svg
-        viewBox="0 0 540 235"
-        className="w-full h-auto max-h-[245px] select-none"
-        role="img"
-        aria-label="تطور ISO 21500 إلى ISO 21502"
-      >
+    <div className="flex-1 flex items-center justify-center min-h-0 min-w-0">
+      <div className="mobile-scroll-edge-hint">
+        <div className="mobile-scroll-box">
+          <svg
+            viewBox="0 0 540 235"
+            className="w-full min-w-[460px] sm:min-w-0 h-auto max-h-[245px] select-none"
+            role="img"
+            aria-label="تطور ISO 21500 إلى ISO 21502"
+          >
         {/* Right Box: ISO 21500 */}
         <rect x="316" y="24" width="206" height="186" rx="16" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
         <text x="419" y="54" textAnchor="middle" fill="#38BDF8" fontSize="13.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
@@ -449,6 +463,8 @@ export const IsoEvolutionFlowDiagram: React.FC = () => (
           التركيز على المنافع + Agile
         </text>
       </svg>
+        </div>
+      </div>
     </div>
   </div>
 );
@@ -470,13 +486,15 @@ export const ScrumAutoCycleDiagram: React.FC = () => (
       </span>
     </div>
 
-    <div className="flex-1 flex items-center justify-center min-h-0">
-      <svg
-        viewBox="0 0 540 230"
-        className="w-full h-auto max-h-[240px] select-none"
-        role="img"
-        aria-label="دورة Scrum الدائرية المتحركة"
-      >
+    <div className="flex-1 flex items-center justify-center min-h-0 min-w-0">
+      <div className="mobile-scroll-edge-hint">
+        <div className="mobile-scroll-box">
+          <svg
+            viewBox="0 0 540 230"
+            className="w-full min-w-[460px] sm:min-w-0 h-auto max-h-[240px] select-none"
+            role="img"
+            aria-label="دورة Scrum الدائرية المتحركة"
+          >
         {/* Product Backlog (Right) */}
         <rect x="394" y="54" width="132" height="124" rx="14" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
         <text x="460" y="80" textAnchor="middle" fill="#38BDF8" fontSize="11.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
@@ -542,6 +560,8 @@ export const ScrumAutoCycleDiagram: React.FC = () => (
           تحسين (Retrospective)
         </text>
       </svg>
+        </div>
+      </div>
     </div>
 
     <div className="rounded-xl bg-[#18181B] border border-[#10B981]/40 px-3 py-2 text-xs text-[#F4F4F5] shrink-0">
@@ -569,13 +589,15 @@ export const SiemensChallengeFlowDiagram: React.FC = () => (
       </span>
     </div>
 
-    <div className="flex-1 flex items-center justify-center min-h-0">
-      <svg
-        viewBox="0 0 540 240"
-        className="w-full h-auto max-h-[250px] select-none"
-        role="img"
-        aria-label="مخطط تشتت عالمي إلى مرجعية PM@Siemens وكفاءة تشغيلية"
-      >
+    <div className="flex-1 flex items-center justify-center min-h-0 min-w-0">
+      <div className="mobile-scroll-edge-hint">
+        <div className="mobile-scroll-box">
+          <svg
+            viewBox="0 0 540 240"
+            className="w-full min-w-[460px] sm:min-w-0 h-auto max-h-[250px] select-none"
+            role="img"
+            aria-label="مخطط تشتت عالمي إلى مرجعية PM@Siemens وكفاءة تشغيلية"
+          >
         {/* 1. Global Dispersion */}
         <rect x="372" y="42" width="152" height="156" rx="16" fill="#18181B" stroke="#EF4444" strokeWidth="2.2" />
         <text x="448" y="72" textAnchor="middle" fill="#EF4444" fontSize="13" fontWeight="800">
@@ -644,6 +666,8 @@ export const SiemensChallengeFlowDiagram: React.FC = () => (
           نجاح قابل للتكرار
         </text>
       </svg>
+        </div>
+      </div>
     </div>
   </div>
 );
@@ -665,13 +689,15 @@ export const SiemensTriadArchitectureDiagram: React.FC = () => (
       </span>
     </div>
 
-    <div className="flex-1 flex items-center justify-center min-h-0">
-      <svg
-        viewBox="0 0 540 245"
-        className="w-full h-auto max-h-[255px] select-none"
-        role="img"
-        aria-label="ربط PMBOK وPRINCE2 وIPMA بنموذج PM@Siemens"
-      >
+    <div className="flex-1 flex items-center justify-center min-h-0 min-w-0">
+      <div className="mobile-scroll-edge-hint">
+        <div className="mobile-scroll-box">
+          <svg
+            viewBox="0 0 540 245"
+            className="w-full min-w-[460px] sm:min-w-0 h-auto max-h-[255px] select-none"
+            role="img"
+            aria-label="ربط PMBOK وPRINCE2 وIPMA بنموذج PM@Siemens"
+          >
         {/* Row 1: PMBOK */}
         <rect x="348" y="14" width="176" height="62" rx="12" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
         <text x="436" y="38" textAnchor="middle" fill="#38BDF8" fontSize="12.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
@@ -728,6 +754,8 @@ export const SiemensTriadArchitectureDiagram: React.FC = () => (
           + مدير مؤهل لكل درجة تعقيد
         </text>
       </svg>
+        </div>
+      </div>
     </div>
   </div>
 );
@@ -749,13 +777,15 @@ export const SiemensHybridDualDiagram: React.FC = () => (
       </span>
     </div>
 
-    <div className="flex-1 flex items-center justify-center min-h-0">
-      <svg
-        viewBox="0 0 540 245"
-        className="w-full h-auto max-h-[255px] select-none"
-        role="img"
-        aria-label="الدمج الهجين بين ISO 21502 وScrum في سيمنز"
-      >
+    <div className="flex-1 flex items-center justify-center min-h-0 min-w-0">
+      <div className="mobile-scroll-edge-hint">
+        <div className="mobile-scroll-box">
+          <svg
+            viewBox="0 0 540 245"
+            className="w-full min-w-[460px] sm:min-w-0 h-auto max-h-[255px] select-none"
+            role="img"
+            aria-label="الدمج الهجين بين ISO 21502 وScrum في سيمنز"
+          >
         {/* Top Layer: ISO 21500 / 21502 Global Governance */}
         <rect x="18" y="14" width="504" height="86" rx="16" fill="#18181B" stroke="#F59E0B" strokeWidth="2.5" />
         <text x="270" y="42" textAnchor="middle" fill="#F59E0B" fontSize="13.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
@@ -793,6 +823,8 @@ export const SiemensHybridDualDiagram: React.FC = () => (
           Product Backlog ◄ Sprints (2 أسابيع) ◄ إطلاق رقمي متسارع
         </text>
       </svg>
+        </div>
+      </div>
     </div>
   </div>
 );
@@ -815,13 +847,18 @@ export const StandardsHistoryTimelineDiagram: React.FC = () => (
       </span>
     </div>
 
-    <div className="flex-1 flex items-center justify-center min-h-0">
-      <svg
-        viewBox="0 0 560 272"
-        className="w-full h-auto max-h-[275px] select-none"
-        role="img"
-        aria-label="خط زمني متحرك لتطور المعايير الدولية إلى مؤشرات الأثر الثلاثة"
-      >
+    <div className="flex-1 flex flex-col justify-center gap-1 min-h-0 min-w-0">
+      <div className="sm:hidden flex items-center justify-end text-[10px] font-bold text-[#38BDF8]">
+        <span>اسحب الخط الزمني أفقياً أو كبّر بإصبعين ⇆</span>
+      </div>
+      <div className="mobile-scroll-edge-hint">
+        <div className="mobile-scroll-box">
+          <svg
+            viewBox="0 0 560 272"
+            className="w-full min-w-[490px] sm:min-w-0 h-auto max-h-[275px] select-none"
+            role="img"
+            aria-label="خط زمني متحرك لتطور المعايير الدولية إلى مؤشرات الأثر الثلاثة"
+          >
         {/* Horizontal Timeline Track (RTL: Right -> Left) */}
         <line
           x1="490"
@@ -959,6 +996,8 @@ export const StandardsHistoryTimelineDiagram: React.FC = () => (
           عبر الفرق والقطاعات
         </text>
       </svg>
+        </div>
+      </div>
     </div>
   </div>
 );
@@ -1022,39 +1061,46 @@ export const MethodologyComparisonAndDecisionDiagram: React.FC = () => {
       </div>
 
       {/* Open Analytical Table */}
-      <div className="overflow-x-auto shrink-0">
-        <table className="w-full text-right border-collapse rounded-xl overflow-hidden bg-[#18181B] border border-[#3F3F46] text-[11px] sm:text-xs">
-          <thead>
-            <tr className="bg-[#202024] border-b border-[#3F3F46]">
-              <th className="p-2 font-black text-[#A1A1AA]">معيار المقارنة</th>
-              <th dir="ltr" className="p-2 font-mono font-black text-[#38BDF8] text-right">
-                PMBOK 7
-              </th>
-              <th dir="ltr" className="p-2 font-mono font-black text-[#A855F7] text-right">
-                PRINCE2
-              </th>
-              <th dir="ltr" className="p-2 font-mono font-black text-[#10B981] text-right">
-                IPMA ICB
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, idx) => (
-              <tr key={idx} className="border-b border-[#27272A] last:border-0">
-                <td className="p-2 font-black text-[#FFFFFF] whitespace-nowrap">{r.criterion}</td>
-                <td className="p-2 text-[#E0F2FE] font-semibold leading-snug">
-                  <BidiText text={r.pmbok} />
-                </td>
-                <td className="p-2 text-[#F3E8FF] font-semibold leading-snug">
-                  <BidiText text={r.prince2} />
-                </td>
-                <td className="p-2 text-[#D1FAE5] font-semibold leading-snug">
-                  <BidiText text={r.ipma} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="shrink-0 flex flex-col gap-1 min-w-0">
+        <div className="sm:hidden flex items-center justify-end text-[10px] font-bold text-[#A855F7]">
+          <span>اسحب الجدول أفقياً لعرض جميع الأعمدة ⇆</span>
+        </div>
+        <div className="mobile-scroll-edge-hint">
+          <div className="mobile-scroll-box">
+            <table className="w-full min-w-[440px] sm:min-w-0 text-right border-collapse rounded-xl overflow-hidden bg-[#18181B] border border-[#3F3F46] text-[10.5px] sm:text-xs">
+              <thead>
+                <tr className="bg-[#202024] border-b border-[#3F3F46]">
+                  <th className="p-1.5 sm:p-2 font-black text-[#A1A1AA]">معيار المقارنة</th>
+                  <th dir="ltr" className="p-1.5 sm:p-2 font-mono font-black text-[#38BDF8] text-right">
+                    PMBOK 7
+                  </th>
+                  <th dir="ltr" className="p-1.5 sm:p-2 font-mono font-black text-[#A855F7] text-right">
+                    PRINCE2
+                  </th>
+                  <th dir="ltr" className="p-1.5 sm:p-2 font-mono font-black text-[#10B981] text-right">
+                    IPMA ICB
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, idx) => (
+                  <tr key={idx} className="border-b border-[#27272A] last:border-0">
+                    <td className="p-1.5 sm:p-2 font-black text-[#FFFFFF] whitespace-nowrap">{r.criterion}</td>
+                    <td className="p-1.5 sm:p-2 text-[#E0F2FE] font-semibold leading-snug">
+                      <BidiText text={r.pmbok} />
+                    </td>
+                    <td className="p-1.5 sm:p-2 text-[#F3E8FF] font-semibold leading-snug">
+                      <BidiText text={r.prince2} />
+                    </td>
+                    <td className="p-1.5 sm:p-2 text-[#D1FAE5] font-semibold leading-snug">
+                      <BidiText text={r.ipma} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       {/* Animated Decision Flow */}
@@ -1150,70 +1196,80 @@ export const ChallengesVsAiOutlookDiagram: React.FC = () => {
         </span>
       </div>
 
-      {/* Column Headers */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 shrink-0 text-[11px] font-black">
-        <div className="rounded-lg bg-[#18181B] border border-[#EF4444]/50 px-2.5 py-1 text-[#FCA5A5] flex items-center gap-1.5">
-          <AlertTriangle className="w-3.5 h-3.5 text-[#EF4444] shrink-0" />
-          <span>التحديات الحالية (3 عوائق)</span>
-        </div>
-        <span className="text-[10px] font-bold text-[#F59E0B] px-1">تحوّل</span>
-        <div className="rounded-lg bg-[#18181B] border border-[#10B981]/50 px-2.5 py-1 text-[#6EE7B7] flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
-          <span>الآفاق والذكاء الاصطناعي</span>
-        </div>
+      <div className="sm:hidden flex items-center justify-end text-[10px] font-bold text-[#10B981]">
+        <span>اسحب المخطط أفقياً للمقارنة الكاملة ⇆</span>
       </div>
 
-      {/* 3 Opposing Transformation Rows with Animated Arrows */}
-      <div className="flex-1 flex flex-col justify-center gap-2 min-h-0">
-        {pairs.map((item, idx) => (
-          <div
-            key={idx}
-            className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 slide-stagger-${idx + 1}`}
-          >
-            {/* Right: Challenge */}
-            <div className="h-full rounded-xl bg-[#18181B] border border-[#EF4444]/40 p-2.5 flex flex-col justify-center gap-0.5">
-              <div className="text-[11px] sm:text-xs font-black text-[#FCA5A5] leading-snug">
-                {idx + 1}. {item.challengeTitle}
+      <div className="flex-1 min-h-0 flex flex-col justify-center mobile-scroll-edge-hint">
+        <div className="mobile-scroll-box">
+          <div className="min-w-[440px] sm:min-w-0 flex flex-col gap-2">
+            {/* Column Headers */}
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 shrink-0 text-[10.5px] sm:text-[11px] font-black">
+              <div className="rounded-lg bg-[#18181B] border border-[#EF4444]/50 px-2 py-1 text-[#FCA5A5] flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-[#EF4444] shrink-0" />
+                <span>التحديات الحالية (3 عوائق)</span>
               </div>
-              <p className="text-[10.5px] sm:text-[11px] text-[#D4D4D8] leading-snug">
-                {item.challengeDesc}
-              </p>
+              <span className="text-[10px] font-bold text-[#F59E0B] px-1">تحوّل</span>
+              <div className="rounded-lg bg-[#18181B] border border-[#10B981]/50 px-2 py-1 text-[#6EE7B7] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+                <span>الآفاق والذكاء الاصطناعي</span>
+              </div>
             </div>
 
-            {/* Center: Animated Transformation Arrow (RTL: Right -> Left) */}
-            <svg viewBox="0 0 42 20" className="w-8 sm:w-10 h-5 shrink-0 select-none">
-              <line
-                x1="38"
-                y1="10"
-                x2="9"
-                y2="10"
-                stroke={item.color}
-                strokeWidth="2.6"
-                className="animate-svg-flow"
-              />
-              <polygon points="3,10 12,4 12,16" fill={item.color} />
-              <circle r="3" fill={item.color}>
-                <animateMotion dur="1.8s" begin={`${idx * 0.4}s`} repeatCount="indefinite" path="M 38 10 L 6 10" />
-              </circle>
-            </svg>
+            {/* 3 Opposing Transformation Rows with Animated Arrows */}
+            <div className="flex flex-col justify-center gap-2">
+              {pairs.map((item, idx) => (
+                <div
+                  key={idx}
+                  className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 slide-stagger-${idx + 1}`}
+                >
+                  {/* Right: Challenge */}
+                  <div className="h-full rounded-xl bg-[#18181B] border border-[#EF4444]/40 p-2 sm:p-2.5 flex flex-col justify-center gap-0.5">
+                    <div className="text-[11px] sm:text-xs font-black text-[#FCA5A5] leading-snug">
+                      {idx + 1}. {item.challengeTitle}
+                    </div>
+                    <p className="text-[10px] sm:text-[11px] text-[#D4D4D8] leading-snug">
+                      {item.challengeDesc}
+                    </p>
+                  </div>
 
-            {/* Left: AI & Future Horizon */}
-            <div
-              className="h-full rounded-xl bg-[#18181B] border p-2.5 flex flex-col justify-center gap-0.5"
-              style={{ borderColor: `${item.color}88` }}
-            >
-              <div
-                className="text-[11px] sm:text-xs font-black leading-snug"
-                style={{ color: item.color }}
-              >
-                <BidiText text={`${idx + 1}. ${item.horizonTitle}`} />
-              </div>
-              <p className="text-[10.5px] sm:text-[11px] text-[#F4F4F5] leading-snug">
-                <BidiText text={item.horizonDesc} />
-              </p>
+                  {/* Center: Animated Transformation Arrow (RTL: Right -> Left) */}
+                  <svg viewBox="0 0 42 20" className="w-8 sm:w-10 h-5 shrink-0 select-none">
+                    <line
+                      x1="38"
+                      y1="10"
+                      x2="9"
+                      y2="10"
+                      stroke={item.color}
+                      strokeWidth="2.6"
+                      className="animate-svg-flow"
+                    />
+                    <polygon points="3,10 12,4 12,16" fill={item.color} />
+                    <circle r="3" fill={item.color}>
+                      <animateMotion dur="1.8s" begin={`${idx * 0.4}s`} repeatCount="indefinite" path="M 38 10 L 6 10" />
+                    </circle>
+                  </svg>
+
+                  {/* Left: AI & Future Horizon */}
+                  <div
+                    className="h-full rounded-xl bg-[#18181B] border p-2 sm:p-2.5 flex flex-col justify-center gap-0.5"
+                    style={{ borderColor: `${item.color}88` }}
+                  >
+                    <div
+                      className="text-[11px] sm:text-xs font-black leading-snug"
+                      style={{ color: item.color }}
+                    >
+                      <BidiText text={`${idx + 1}. ${item.horizonTitle}`} />
+                    </div>
+                    <p className="text-[10px] sm:text-[11px] text-[#F4F4F5] leading-snug">
+                      <BidiText text={item.horizonDesc} />
+                    </p>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-        ))}
+        </div>
       </div>
     </div>
   );
