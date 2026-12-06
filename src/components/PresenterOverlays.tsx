@@ -263,7 +263,7 @@ export const SlideOverviewGrid: React.FC<SlideOverviewGridProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 overflow-x-auto py-3 shrink-0 no-scrollbar">
+      <div className="flex flex-wrap items-center gap-1.5 py-3 shrink-0">
         {sections.map((sec) => (
           <button
             key={sec.id}

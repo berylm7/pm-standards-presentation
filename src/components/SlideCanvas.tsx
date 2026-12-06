@@ -402,7 +402,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
         </div>
 
         {/* LEFT PANEL (7 cols): Single Clear Auto-Animated Visual Diagram / Open Comparison Table */}
-        <div className="lg:col-span-7 flex flex-col w-full max-w-full min-h-[290px] sm:min-h-[320px] lg:min-h-0 lg:h-full min-w-0 pb-2 lg:pb-0">
+        <div className="lg:col-span-7 flex flex-col w-full max-w-full min-h-0 lg:h-full min-w-0 pb-4 lg:pb-0">
           {renderLeftVisualContent()}
         </div>
       </div>
