@@ -5,6 +5,7 @@ import {
   deriveConciseBullets,
   formatAcademicBreadcrumb,
   getSlideVisualWidgetType,
+  SIX_STUDENT_ASSIGNMENTS,
 } from '../utils/presentationHelpers';
 import {
   OpenStandardVsMethodologyTable,
@@ -13,10 +14,13 @@ import {
 import {
   IntroFlowDiagram,
   ProjectTriangleAndLanguageDiagram,
+  StandardsHistoryTimelineDiagram,
   PmbokVsPrince2VisualCompare,
   IpmaCompetenceTriadDiagram,
+  MethodologyComparisonAndDecisionDiagram,
   IsoEvolutionFlowDiagram,
   ScrumAutoCycleDiagram,
+  ChallengesVsAiOutlookDiagram,
   SiemensChallengeFlowDiagram,
   SiemensTriadArchitectureDiagram,
   SiemensHybridDualDiagram,
@@ -31,6 +35,7 @@ import {
   Lightbulb,
   CheckCircle2,
   User,
+  Users,
   Award,
 } from 'lucide-react';
 
@@ -79,14 +84,20 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
         return <ProjectTriangleAndLanguageDiagram />;
       case 'open-standard-table':
         return <OpenStandardVsMethodologyTable />;
+      case 'standards-timeline':
+        return <StandardsHistoryTimelineDiagram />;
       case 'pmbok-vs-prince2':
         return <PmbokVsPrince2VisualCompare />;
       case 'ipma-triad':
         return <IpmaCompetenceTriadDiagram />;
+      case 'methodology-selection':
+        return <MethodologyComparisonAndDecisionDiagram />;
       case 'iso-evolution':
         return <IsoEvolutionFlowDiagram />;
       case 'scrum-cycle':
         return <ScrumAutoCycleDiagram />;
+      case 'digital-ai-outlook':
+        return <ChallengesVsAiOutlookDiagram />;
       case 'siemens-challenge':
         return <SiemensChallengeFlowDiagram />;
       case 'siemens-triad':
@@ -98,7 +109,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
       case 'conclusion-recs':
         return <ConclusionRecommendationsPanel />;
       case 'references-summary':
-        return <ReferencesSummaryPanel />;
+        return <ReferencesSummaryPanel onGoToBattle={onGoToBattle} />;
       case 'clean-fallback':
       default:
         return <CleanVisualFallback title={slide.title} subtitle={slide.subtitle} />;
@@ -223,16 +234,37 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
               </div>
             </div>
 
-            {slide.leadParagraph && (
-              <div className="bg-[#18181B] border border-[#3F3F46] rounded-xl p-3.5">
-                <div className="text-xs font-black text-[#FFFFFF] mb-1">
-                  رؤية البحث المختصرة:
-                </div>
-                <p className="text-xs sm:text-sm text-[#F4F4F5] leading-relaxed break-words">
-                  <BidiText text={slide.leadParagraph} />
-                </p>
+            {/* Compact 6-Student Presentation Role Distribution Card */}
+            <div className="bg-[#18181B] border border-[#3F3F46] rounded-xl p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 border-b border-[#27272A] pb-1.5">
+                <span className="text-xs font-black text-[#38BDF8] flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 shrink-0" />
+                  توزيع أدوار العرض (6 طلبة)
+                </span>
+                <span className="text-[10px] font-mono font-bold text-[#A1A1AA]">18 شريحة</span>
               </div>
-            )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {SIX_STUDENT_ASSIGNMENTS.map((role, idx) => (
+                  <div
+                    key={role.student}
+                    className="rounded-lg bg-[#27272A] border border-[#3F3F46] px-2.5 py-1.5 flex items-start gap-2 min-w-0"
+                  >
+                    <span
+                      className="text-[10px] font-black px-1.5 py-0.5 rounded bg-[#18181B] border shrink-0"
+                      style={{
+                        color: ACCENT_COLORS[idx % ACCENT_COLORS.length],
+                        borderColor: `${ACCENT_COLORS[idx % ACCENT_COLORS.length]}66`,
+                      }}
+                    >
+                      {role.student}
+                    </span>
+                    <span className="text-[10.5px] font-semibold text-[#F4F4F5] leading-snug break-words">
+                      {role.scope}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             {slide.keyTakeaway && (
               <div className="bg-[#18181B] border border-[#3F3F46] rounded-xl p-3 flex items-center gap-2.5">

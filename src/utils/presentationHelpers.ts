@@ -428,17 +428,35 @@ export function deriveSpeakerNotes(slide: SlideData): SpeakerNotesData {
   };
 }
 
+export interface StudentRoleAssignment {
+  student: string;
+  scope: string;
+  slidesRange: string;
+}
+
+export const SIX_STUDENT_ASSIGNMENTS: StudentRoleAssignment[] = [
+  { student: 'الطالب 1', scope: 'المبحث الأول (المطلب 1 و2)', slidesRange: '3 – 4' },
+  { student: 'الطالب 2', scope: 'المبحث الأول (المطلب 3) + المبحث الثاني (المطلب 1)', slidesRange: '5 – 6' },
+  { student: 'الطالب 3', scope: 'المبحث الثاني (المطلب 2 و3)', slidesRange: '7 – 8' },
+  { student: 'الطالب 4', scope: 'المبحث الثالث (المطلب 1 و2)', slidesRange: '9 – 10' },
+  { student: 'الطالب 5', scope: 'المقدمة + المبحث الثالث (المطلب 3) + الخاتمة', slidesRange: '2، 11، 16 – 17' },
+  { student: 'الطالب 6', scope: 'دراسة الحالة (الجزء النظري + اللعبة التفاعلية)', slidesRange: '12 – 15، 18' },
+];
+
 /**
- * Maps each slide to a single focused open visual diagram or open comparison table.
+ * Maps each slide (1..18) to a single focused open visual diagram or open comparison table.
  */
 export type LeftVisualWidgetType =
   | 'intro-flow'
   | 'project-triangle'
   | 'open-standard-table'
+  | 'standards-timeline'
   | 'pmbok-vs-prince2'
   | 'ipma-triad'
+  | 'methodology-selection'
   | 'iso-evolution'
   | 'scrum-cycle'
+  | 'digital-ai-outlook'
   | 'siemens-challenge'
   | 'siemens-triad'
   | 'siemens-hybrid'
@@ -449,19 +467,22 @@ export type LeftVisualWidgetType =
   | 'clean-fallback';
 
 export function getSlideVisualWidgetType(slide: SlideData): LeftVisualWidgetType {
-  if (slide.layout === 'battle-game' || slide.id === 13) return 'battle-game';
+  if (slide.layout === 'battle-game' || slide.id === 18) return 'battle-game';
   if (slide.id === 2) return 'intro-flow';
   if (slide.id === 3) return 'project-triangle';
   if (slide.id === 4) return 'open-standard-table';
-  if (slide.id === 5) return 'pmbok-vs-prince2';
-  if (slide.id === 6) return 'ipma-triad';
-  if (slide.id === 7) return 'iso-evolution';
-  if (slide.id === 8) return 'scrum-cycle';
-  if (slide.id === 9) return 'siemens-challenge';
-  if (slide.id === 10) return 'siemens-triad';
-  if (slide.id === 11) return 'siemens-hybrid';
-  if (slide.id === 12) return 'siemens-impact';
-  if (slide.id === 14) return 'conclusion-recs';
-  if (slide.id === 15) return 'references-summary';
+  if (slide.id === 5) return 'standards-timeline';
+  if (slide.id === 6) return 'pmbok-vs-prince2';
+  if (slide.id === 7) return 'ipma-triad';
+  if (slide.id === 8) return 'methodology-selection';
+  if (slide.id === 9) return 'iso-evolution';
+  if (slide.id === 10) return 'scrum-cycle';
+  if (slide.id === 11) return 'digital-ai-outlook';
+  if (slide.id === 12) return 'siemens-challenge';
+  if (slide.id === 13) return 'siemens-triad';
+  if (slide.id === 14) return 'siemens-hybrid';
+  if (slide.id === 15) return 'siemens-impact';
+  if (slide.id === 16) return 'conclusion-recs';
+  if (slide.id === 17) return 'references-summary';
   return 'clean-fallback';
 }

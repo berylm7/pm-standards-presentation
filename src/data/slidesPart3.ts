@@ -1,13 +1,13 @@
 import { SlideData } from '../types/slides';
 
 export const slidesPart3: SlideData[] = [
-  // SLIDE 9: Case Study (1/4) — Mapping Chapter 1 to Siemens (PM@Siemens)
+  // SLIDE 12: Case Study (1/4) — Mapping Chapter 1 to Siemens (PM@Siemens)
   {
-    id: 9,
+    id: 12,
     sectionNumber: 5,
     sectionTitle: 'دراسة حالة: شركة سيمنز (PM@Siemens)',
     subSectionTitle: 'الشريحة 1/4 — إسقاط المبحث الأول: الإشكالية وتوحيد الممارسات',
-    presenterStudent: 'دراسة الحالة · Siemens',
+    presenterStudent: 'الطالب 6',
     layout: 'case-example',
     title: 'قياس تطبيق المعايير في شركة سيمنز: لماذا PM@Siemens؟',
     subtitle: 'إسقاط المبحث الأول — من تشتت آلاف المشاريع العالمية إلى لغة إدارية واحدة',
@@ -41,13 +41,13 @@ export const slidesPart3: SlideData[] = [
       'أثبتت سيمنز أن توحيد الممارسات عبر مرجعية قياسية هو الشرط الأول لضبط المشاريع متعددة الدول.',
   },
 
-  // SLIDE 10: Case Study (2/4) — Mapping Chapter 2 to Siemens (PMBOK + PRINCE2 + IPMA ICB)
+  // SLIDE 13: Case Study (2/4) — Mapping Chapter 2 to Siemens (PMBOK + PRINCE2 + IPMA ICB)
   {
-    id: 10,
+    id: 13,
     sectionNumber: 5,
     sectionTitle: 'دراسة حالة: شركة سيمنز (PM@Siemens)',
     subSectionTitle: 'الشريحة 2/4 — إسقاط المبحث الثاني: PMBOK وPRINCE2 وIPMA',
-    presenterStudent: 'دراسة الحالة · Siemens',
+    presenterStudent: 'الطالب 6',
     layout: 'case-example',
     title: 'تكامل المرجعيات العالمية الثلاث داخل نموذج PM@Siemens',
     subtitle: 'إسقاط المبحث الثاني — كيف وزّعت سيمنز الأدوار بين PMBOK وPRINCE2 وIPMA ICB؟',
@@ -81,13 +81,13 @@ export const slidesPart3: SlideData[] = [
       'الدمج بين PMBOK وPRINCE2 وIPMA داخل سيمنز يغطي معاً: العمليات، الحوكمة المالية، وكفاءة القائد.',
   },
 
-  // SLIDE 11: Case Study (3/4) — Mapping Chapter 3 to Siemens (ISO 21502 + Scrum Hybrid)
+  // SLIDE 14: Case Study (3/4) — Mapping Chapter 3 to Siemens (ISO 21502 + Scrum Hybrid)
   {
-    id: 11,
+    id: 14,
     sectionNumber: 5,
     sectionTitle: 'دراسة حالة: شركة سيمنز (PM@Siemens)',
     subSectionTitle: 'الشريحة 3/4 — إسقاط المبحث الثالث: ISO 21502 وإطار Scrum الهجين',
-    presenterStudent: 'دراسة الحالة · Siemens',
+    presenterStudent: 'الطالب 6',
     layout: 'case-example',
     title: 'النموذج الهجين في سيمنز: حوكمة ISO 21502 مع مرونة Scrum',
     subtitle: 'إسقاط المبحث الثالث — التوازن بين الحوكمة العالمية وسرعة التحول الرقمي',
@@ -121,13 +121,13 @@ export const slidesPart3: SlideData[] = [
       'أثبت قسم Siemens Digital Industries أن حوكمة ISO 21502 لا تعيق مرونة Scrum بل تحميها وتضبط عائدها.',
   },
 
-  // SLIDE 12: Case Study (4/4) — Siemens Before vs After Measurement + Direct CTA to Battle Game
+  // SLIDE 15: Case Study (4/4) — Siemens Before vs After Measurement + Direct CTA to Battle Game
   {
-    id: 12,
+    id: 15,
     sectionNumber: 5,
     sectionTitle: 'دراسة حالة: شركة سيمنز (PM@Siemens)',
     subSectionTitle: 'الشريحة 4/4 — لوحة القياس والتقييم (قبل vs بعد التطبيق)',
-    presenterStudent: 'دراسة الحالة · Siemens',
+    presenterStudent: 'الطالب 6',
     layout: 'case-example',
     title: 'لوحة قياس الأثر في سيمنز: قبل وبعد تطبيق المرجعيات الدولية',
     subtitle: 'تقييم مباشر لنتائج الدمج المعياري عبر المحاور الأربعة للبحث',
@@ -168,53 +168,13 @@ export const slidesPart3: SlideData[] = [
       'نموذج PM@Siemens يبرهن عملياً أن الدمج الذكي للمعايير يحقق الانضباط العالمي والمرونة الرقمية معاً.',
   },
 
-  // SLIDE 13: Interactive 2D Game "معركة المعايير" (UNTOUCHED GAME ENGINE!)
+  // SLIDE 16: Conclusion — 3 Key Findings + 3 Actionable Recommendations (Open Split)
   {
-    id: 13,
-    sectionNumber: 5,
-    sectionTitle: 'دراسة الحالة — الجزء التفاعلي',
-    subSectionTitle: 'لعبة معركة المعايير (8 موجات)',
-    presenterStudent: 'تفاعل الجمهور',
-    layout: 'battle-game',
-    title: 'معركة المعايير: فارس إدارة المشاريع ضد زومبي الكتب',
-    subtitle: 'شاشة واحدة موحدة للجوال والكمبيوتر — 8 موجات بعداد 10 ثوانٍ وتصويت مباشر متزامن',
-    academicCitation: 'تقييم تفاعلي مستمد من البحث ودراسة الحالة (ISO 21502 · PMBOK 7 · PRINCE2 · IPMA ICB · Scrum)',
-    leadParagraph:
-      'في كل موجة يبدأ عداد تنازلي مدته 10 ثوانٍ يضغط خلاله الجميع على خيارهم (A, B, C) مباشرة من شاشة الجوال أو الكمبيوتر؛ وعند الصفر تظهر النسب المئوية وتنطلق الضربة لحظياً على جميع الشاشات.',
-    cards: [
-      {
-        title: 'ميكانيكية الضرر والحسم المؤكد',
-        tag: '100% HP · 8 موجات',
-        points: [
-          'أغلبية التصويت الصحيح تمنح الفارس هجوماً على الكتاب، وفي السؤال الثامن يُحسم الفوز أو الخسارة أو التعادل.',
-        ],
-      },
-      {
-        title: 'شاشة واحدة موحدة للجوال والبروجيكتور',
-        tag: 'Dark Fantasy',
-        points: [
-          'ساحة القتال والعداد الزمني بالأعلى (62%)، والسؤال وأزرار اللمس الثلاثة بالأسفل (38%) بدون تمرير.',
-        ],
-      },
-      {
-        title: 'قفل المُقدّم والتزامن اللحظي',
-        tag: 'PIN 5273',
-        points: [
-          'ينطلق السؤال والعداد المتزامن لدى جميع الطلبة فور تفعيل المُقدّم مع حماية تلقائية ضد ضعف الإنترنت.',
-        ],
-      },
-    ],
-    keyTakeaway:
-      'التعلم التفاعلي المتزامن يثبّت التمييز الدقيق بين المرجعيات والمعايير الدولية في أذهان الطلبة.',
-  },
-
-  // SLIDE 14: Conclusion — 3 Key Findings + 3 Actionable Recommendations (Open Split)
-  {
-    id: 14,
+    id: 16,
     sectionNumber: 6,
     sectionTitle: 'الخاتمة',
     subSectionTitle: 'أبرز النتائج العلمية والتوصيات العملية',
-    presenterStudent: 'الخاتمة',
+    presenterStudent: 'الطالب 5',
     layout: 'closing',
     title: 'الخاتمة: 3 نتائج علمية رئيسية و3 توصيات عملية',
     subtitle: 'خلاصة مركزة لما أثبتته الدراسة النظرية وقياس نموذج PM@Siemens',
@@ -258,13 +218,13 @@ export const slidesPart3: SlideData[] = [
       'مستقبل إدارة المشاريع ينتمي للمؤسسات التي تتقن تكييف المعايير وتجمع بين صلابة الحوكمة وخفة التنفيذ.',
   },
 
-  // SLIDE 15: References & Q&A
+  // SLIDE 17: References & Q&A
   {
-    id: 15,
+    id: 17,
     sectionNumber: 6,
     sectionTitle: 'المراجع والمناقشة',
     subSectionTitle: 'المصادر الأكاديمية المعتمدة',
-    presenterStudent: 'الخاتمة',
+    presenterStudent: 'الطالب 5',
     layout: 'references-list',
     title: 'قائمة المراجع والمصادر الأكاديمية المعتمدة',
     subtitle: 'الوثائق القياسية والإصدارات الرسمية المستند إليها في هذا البحث',
@@ -295,6 +255,46 @@ export const slidesPart3: SlideData[] = [
       },
     ],
     keyTakeaway:
-      'شكراً لحسن إصغائكم — يسعدنا استقبال أسئلتكم ومناقشاتكم العلمية.',
+      'شكراً لحسن إصغائكم — لننتقل الآن إلى التحدي التفاعلي المباشر «معركة المعايير»!',
+  },
+
+  // SLIDE 18: Interactive 2D Game "معركة المعايير" (UNTOUCHED GAME ENGINE!)
+  {
+    id: 18,
+    sectionNumber: 7,
+    sectionTitle: 'دراسة الحالة — الجزء التفاعلي',
+    subSectionTitle: 'لعبة معركة المعايير (8 موجات)',
+    presenterStudent: 'الطالب 6',
+    layout: 'battle-game',
+    title: 'معركة المعايير: فارس إدارة المشاريع ضد زومبي الكتب',
+    subtitle: 'شاشة واحدة موحدة للجوال والكمبيوتر — 8 أسئلة تفاعلية متزامنة لحظياً مع لوحة الترتيب',
+    academicCitation: 'تقييم تفاعلي مستمد من البحث ودراسة الحالة (ISO 21502 · PMBOK 7 · PRINCE2 · IPMA ICB · Scrum)',
+    leadParagraph:
+      'منافسة تفاعلية مباشرة بتحكم المُقدّم ومزامنة لحظية عبر Firebase Realtime Database مع تسجيل أسماء الطلبة ومنصة التتويج.',
+    cards: [
+      {
+        title: 'ميكانيكية الضرر والحسم المؤكد',
+        tag: '100 HP · 8 أسئلة',
+        points: [
+          'أغلبية التصويت الصحيح تمنح الفارس هجوماً على الكتاب، وفي السؤال الثامن يُحسم الفوز أو الخسارة أو التعادل.',
+        ],
+      },
+      {
+        title: 'تسجيل الطلبة ولوحة الترتيب النهائية',
+        tag: 'Top 1 / 2 / 3',
+        points: [
+          'ينضم كل طالب باسمه وشخصيته الرمزية وتظهر في النهاية منصة التتويج وترتيب جميع المشاركين.',
+        ],
+      },
+      {
+        title: 'قفل المُقدّم والتزامن اللحظي',
+        tag: 'PIN 5273',
+        points: [
+          'يدير المُقدّم مراحل المعركة الأربعة لحظياً لجميع الجوالات والشاشة الرئيسية.',
+        ],
+      },
+    ],
+    keyTakeaway:
+      'التعلم التفاعلي المتزامن يثبّت التمييز الدقيق بين المرجعيات والمعايير الدولية في أذهان الطلبة.',
   },
 ];

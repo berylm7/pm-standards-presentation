@@ -1,13 +1,13 @@
 import { SlideData } from '../types/slides';
 
 export const slidesPart2: SlideData[] = [
-  // SLIDE 6: Chapter 2 - Req 2: IPMA ICB4 (3-Circle/Column Competence Model)
+  // SLIDE 7: Chapter 2 - Req 2: IPMA ICB4 (3-Circle/Column Competence Model)
   {
-    id: 6,
+    id: 7,
     sectionNumber: 3,
     sectionTitle: 'المبحث الثاني: أبرز المرجعيات والمنهجيات العالمية',
     subSectionTitle: 'المطلب الثاني: خط الأساس للكفاءات الفردية (IPMA ICB)',
-    presenterStudent: 'المبحث الثاني',
+    presenterStudent: 'الطالب 3',
     layout: 'cards-grid',
     title: 'خط الأساس للكفاءات الفردية (IPMA ICB4): تقييم مدير المشروع',
     subtitle: 'الانتقال من تقييم "العمليات" إلى تقييم كفاءة "الإنسان القائد" عبر 3 أبعاد',
@@ -41,13 +41,53 @@ export const slidesPart2: SlideData[] = [
       'ينفرد IPMA ICB بتقييم كفاءة مدير المشروع (تقنياً وسلوكياً وسياقياً) وليس عمليات المشروع فقط.',
   },
 
-  // SLIDE 7: Chapter 3 - Req 1: ISO 21500 -> ISO 21502 Evolution
+  // SLIDE 8 (NEW): Chapter 2 - Req 3: Analytical Comparison & Methodology Selection
   {
-    id: 7,
+    id: 8,
+    sectionNumber: 3,
+    sectionTitle: 'المبحث الثاني: أبرز المرجعيات والمنهجيات العالمية',
+    subSectionTitle: 'المطلب الثالث: المقارنة التحليلية ومعايير اختيار المنهجية الأنسب',
+    presenterStudent: 'الطالب 3',
+    layout: 'comparison-table',
+    title: 'المقارنة التحليلية بين المرجعيات العالمية ومعايير اختيار المنهجية الأنسب',
+    subtitle: 'لا توجد منهجية واحدة تصلح للجميع؛ الاختيار يُبنى على سياق المشروع ومخاطره',
+    academicCitation: 'PMI PMBOK 7 · PeopleCert PRINCE2 7 · IPMA ICB4 Comparative Analysis',
+    leadParagraph:
+      'يتطلب اختيار المرجع الأنسب موازنة دقيقة بين حجم المشروع ودرجة عدم اليقين والبيئة التنظيمية للمؤسسة.',
+    cards: [
+      {
+        title: 'انتفاء المنهجية الشاملة الواحدة',
+        tag: 'التكييف أولاً',
+        points: [
+          'لا توجد منهجية مثالية لكل المشاريع؛ بل تتكامل المرجعيات حسب طبيعة القطاع وأهداف المؤسسة.',
+        ],
+      },
+      {
+        title: 'محددات القرار الثلاثة للاختيار',
+        tag: 'الحجم · اليقين · البيئة',
+        points: [
+          'يتحدد المرجع الأنسب بناءً على حجم المشروع وتعقيده، درجة عدم اليقين، ومستوى الرقابة التنظيمية.',
+        ],
+      },
+      {
+        title: 'قاعدة الدمج الذكي للمرجعيات',
+        tag: 'تكامل وظيفي',
+        points: [
+          'يمكن الجمع بين حوكمة PRINCE2 ومرونة PMBOK وتأهيل القادة عبر IPMA في المؤسسات الكبرى.',
+        ],
+      },
+    ],
+    keyTakeaway:
+      'اختيار المنهجية الأنسب قرار استراتيجي يربط طبيعة المشروع بالمرجع الذي يعظم قيمته ويضبط مخاطره.',
+  },
+
+  // SLIDE 9: Chapter 3 - Req 1: ISO 21500 -> ISO 21502 Evolution
+  {
+    id: 9,
     sectionNumber: 4,
     sectionTitle: 'المبحث الثالث: مواصفات ISO والأطر المرنة',
     subSectionTitle: 'المطلب الأول: تطور ISO 21500 إلى ISO 21502',
-    presenterStudent: 'المبحث الثالث',
+    presenterStudent: 'الطالب 4',
     layout: 'cards-grid',
     title: 'مواصفات التوحيد القياسي: التحول من ISO 21500 إلى ISO 21502',
     subtitle: 'توحيد المصطلحات دولياً والانتقال من العمليات إلى الممارسات المتكاملة',
@@ -81,13 +121,13 @@ export const slidesPart2: SlideData[] = [
       'تمثل ISO 21502 المعيار الدولي الأحدث لتوحيد المصطلحات والحوكمة والممارسات المتكاملة في المشاريع.',
   },
 
-  // SLIDE 8: Chapter 3 - Req 2: Agile & Scrum Auto-Loop + Spotify/Microsoft Examples
+  // SLIDE 10: Chapter 3 - Req 2: Agile & Scrum Auto-Loop + Spotify/Microsoft Examples
   {
-    id: 8,
+    id: 10,
     sectionNumber: 4,
     sectionTitle: 'المبحث الثالث: مواصفات ISO والأطر المرنة',
     subSectionTitle: 'المطلب الثاني: إطار Scrum والتحول نحو تقديم القيمة',
-    presenterStudent: 'المبحث الثالث',
+    presenterStudent: 'الطالب 4',
     layout: 'cards-grid',
     title: 'الأطر المرنة وإطار Scrum: تسريع التسليم وتعظيم القيمة',
     subtitle: 'دورة سباق قصيرة تستجيب لتغير المتطلبات وتُطلق منتجاً عاملاً باستمرار',
@@ -119,5 +159,45 @@ export const slidesPart2: SlideData[] = [
     ],
     keyTakeaway:
       'يحوّل Scrum التغيير من خطر يربك الخطة إلى ميزة تنافسية عبر دورات تسليم قصيرة وموجهة بالقيمة.',
+  },
+
+  // SLIDE 11 (NEW): Chapter 3 - Req 3: Challenges & Future Horizons (Digital & AI)
+  {
+    id: 11,
+    sectionNumber: 4,
+    sectionTitle: 'المبحث الثالث: مواصفات ISO والأطر المرنة',
+    subSectionTitle: 'المطلب الثالث: تحديات وآفاق تطبيق المعايير في ظل التحول الرقمي والذكاء الاصطناعي',
+    presenterStudent: 'الطالب 5',
+    layout: 'cards-grid',
+    title: 'تحديات وآفاق تطبيق المعايير الدولية في ظل التحول الرقمي والذكاء الاصطناعي',
+    subtitle: 'من عوائق المقاومة والبيروقراطية إلى التنبؤ الذكي والنماذج الهجينة المستدامة',
+    academicCitation: 'PMI AI in Project Management (2024) · Gartner · ISO Digital Outlook',
+    leadParagraph:
+      'يفرض التحول الرقمي إعادة التفكير في تطبيق المعايير لتجاوز الجمود البيروقراطي واستثمار قدرات الذكاء الاصطناعي.',
+    cards: [
+      {
+        title: 'تجاوز الجمود إلى التكييف الثقافي',
+        tag: 'إدارة التغيير',
+        points: [
+          'نجاح المعيار يبدأ بتغيير الثقافة التنظيمية ومنع تحوله إلى قوالب ورقية تعيق سرعة الإنجاز.',
+        ],
+      },
+      {
+        title: 'الذكاء الاصطناعي شريك لمدير المشروع',
+        tag: 'AI-Driven PM',
+        points: [
+          'أتمتة الجدولة ورصد انحرافات الميزانية والتنبؤ بالمخاطر مبكراً تحرّر المدير للقيادة والقرار.',
+        ],
+      },
+      {
+        title: 'النموذج الهجين والاستدامة كأفق قادم',
+        tag: 'Hybrid & Value',
+        points: [
+          'تتجه المعايير المستقبلية نحو دمج الحوكمة والرشاقة وقياس الأثر المستدام والقيمة المستمرة.',
+        ],
+      },
+    ],
+    keyTakeaway:
+      'المعيار الدولي المدعوم بالذكاء الاصطناعي والمنهج الهجين يحوّل تحديات الرقمنة إلى ميزة استراتيجية مستدامة.',
   },
 ];

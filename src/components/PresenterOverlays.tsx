@@ -5,6 +5,7 @@ import {
   deriveSpeakerNotes,
   formatAcademicBreadcrumb,
   getSlideVisualWidgetType,
+  SIX_STUDENT_ASSIGNMENTS,
 } from '../utils/presentationHelpers';
 import {
   X,
@@ -152,11 +153,12 @@ export const SlideOverviewGrid: React.FC<SlideOverviewGridProps> = ({
   const sections = [
     { id: 'all', label: `كل الشرائح (${slides.length})` },
     { id: 'intro', label: 'المقدمة (1-2)' },
-    { id: 'ch1', label: 'المبحث الأول (3-4)' },
-    { id: 'ch2', label: 'المبحث الثاني (5-6)' },
-    { id: 'ch3', label: 'المبحث الثالث (7-8)' },
-    { id: 'case', label: 'دراسة حالة Siemens + اللعبة (9-13)' },
-    { id: 'closing', label: 'الخاتمة والمراجع (14-15)' },
+    { id: 'ch1', label: 'المبحث الأول (3-5)' },
+    { id: 'ch2', label: 'المبحث الثاني (6-8)' },
+    { id: 'ch3', label: 'المبحث الثالث (9-11)' },
+    { id: 'case', label: 'دراسة حالة Siemens (12-15)' },
+    { id: 'closing', label: 'الخاتمة والمراجع (16-17)' },
+    { id: 'battle', label: '⚔️ معركة المعايير (18)' },
   ];
 
   const filteredSlides = slides.filter((s) => {
@@ -175,6 +177,7 @@ export const SlideOverviewGrid: React.FC<SlideOverviewGridProps> = ({
     if (selectedPart === 'ch3') return s.sectionNumber === 4;
     if (selectedPart === 'case') return s.sectionNumber === 5;
     if (selectedPart === 'closing') return s.sectionNumber === 6;
+    if (selectedPart === 'battle') return s.sectionNumber === 7 || s.layout === 'battle-game';
     return true;
   });
 
@@ -187,14 +190,20 @@ export const SlideOverviewGrid: React.FC<SlideOverviewGridProps> = ({
         return 'مثلث القيمة ولغة العمل العالمية';
       case 'open-standard-table':
         return 'جدول مقارنة مفتوح (Standard vs Methodology)';
+      case 'standards-timeline':
+        return 'خط زمني متحرك (1960s ◄ 2020) + 3 مؤشرات أثر';
       case 'pmbok-vs-prince2':
         return 'مقارنة مرئية (PMBOK 7 ⇄ PRINCE2)';
       case 'ipma-triad':
         return 'مخطط كفاءات IPMA الثلاثي';
+      case 'methodology-selection':
+        return 'جدول مقارنة تحليلي + مخطط قرار الاختيار';
       case 'iso-evolution':
         return 'تطور ISO 21500 ◄ ISO 21502';
       case 'scrum-cycle':
         return 'دورة Scrum التلقائية (Spotify/Microsoft)';
+      case 'digital-ai-outlook':
+        return 'مخطط تحول مزدوج (التحديات ◄ آفاق AI)';
       case 'siemens-challenge':
         return 'PM@Siemens: تشتت عالمي ◄ لغة موحدة';
       case 'siemens-triad':
@@ -204,13 +213,13 @@ export const SlideOverviewGrid: React.FC<SlideOverviewGridProps> = ({
       case 'siemens-impact':
         return 'لوحة قياس Siemens (قبل vs بعد)';
       case 'battle-game':
-        return '⚔️ لعبة معركة المعايير (8 موجات)';
+        return '⚔️ لعبة معركة المعايير (8 أسئلة + لوحة الترتيب)';
       case 'conclusion-recs':
         return '3 نتائج + 3 توصيات عملية';
       case 'references-summary':
-        return 'المصادر المعتمدة والمناقشة';
+        return 'المصادر المعتمدة والانتقال للعبة';
       default:
-        return 'شريحة غلاف مفتوحة';
+        return 'شريحة غلاف مفتوحة + توزيع 6 طلبة';
     }
   };
 
@@ -268,6 +277,34 @@ export const SlideOverviewGrid: React.FC<SlideOverviewGridProps> = ({
             {sec.label}
           </button>
         ))}
+      </div>
+
+      {/* Compact 6-Student Role Filter Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 pb-2.5 shrink-0">
+        {SIX_STUDENT_ASSIGNMENTS.map((role) => {
+          const isSelected = searchQuery.trim() === role.student;
+          return (
+            <button
+              key={role.student}
+              type="button"
+              onClick={() => {
+                setSelectedPart('all');
+                setSearchQuery(isSelected ? '' : role.student);
+              }}
+              className={`text-right rounded-xl px-2.5 py-1.5 border transition-all cursor-pointer ${
+                isSelected
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#FFFFFF]'
+                  : 'bg-[#27272A]/70 border-[#3F3F46] hover:border-[#71717A] text-[#E4E4E7]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1 text-[10.5px] font-black text-[#38BDF8]">
+                <span>{role.student}</span>
+                <span className="font-mono text-[9.5px] text-[#A1A1AA]">{role.slidesRange}</span>
+              </div>
+              <div className="text-[10px] text-[#D4D4D8] truncate mt-0.5">{role.scope}</div>
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 py-2 pr-1">

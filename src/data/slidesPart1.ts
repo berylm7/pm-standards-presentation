@@ -7,34 +7,34 @@ export const slidesPart1: SlideData[] = [
     sectionNumber: 1,
     sectionTitle: 'الغلاف والمدخل العام',
     subSectionTitle: 'المرجعيات والمعايير الدولية في إدارة المشاريع',
-    presenterStudent: 'فريق البحث الأكاديمي',
+    presenterStudent: 'فريق البحث (6 طلبة)',
     layout: 'cover',
     title: 'المرجعيات والمعايير الدولية المعتمدة في إدارة المشاريع',
     subtitle:
       'دراسة تحليلية مقارنة بين PMBOK وPRINCE2 وIPMA ICB ومواصفات ISO 21500/21502 وإطار Scrum مع قياس تطبيقي على شركة سيمنز (PM@Siemens).',
     academicCitation: 'PMI (2021) · ISO 21502 (2020) · PRINCE2 7 · IPMA ICB4 · PM@Siemens',
     leadParagraph:
-      'تستعرض هذه الدراسة كيفية انتقال المؤسسات العالمية من العشوائية إلى الحوكمة والقيمة عبر تكييف ودمج المعايير الدولية.',
+      'تستعرض هذه الدراسة عبر ثلاثة مباحث متكاملة (9 مطالب) ودراسة حالة PM@Siemens كيفية انتقال المؤسسات من العشوائية إلى الحوكمة والقيمة.',
     cards: [
       {
-        title: 'المبحث الأول: الإطار المفاهيمي',
-        tag: 'Standard vs Methodology',
-        points: ['توحيد لغة إدارة المشاريع والتمييز بين المعيار القياسي والمنهجية.'],
+        title: 'المبحث الأول: الإطار المفاهيمي (3 مطالب)',
+        tag: 'المفاهيم · التمييز · التطور',
+        points: ['توحيد اللغة، التمييز بين المعيار والمنهجية، والتطور التاريخي ودورها في الحوكمة.'],
       },
       {
-        title: 'المبحث الثاني: المرجعيات العالمية',
+        title: 'المبحث الثاني: المرجعيات العالمية (3 مطالب)',
         tag: 'PMBOK · PRINCE2 · IPMA',
-        points: ['تحليل PMBOK 7 ومنهجية PRINCE2 وخط الأساس للكفاءات IPMA ICB.'],
+        points: ['تحليل PMBOK 7 وPRINCE2 وIPMA ICB والمقارنة التحليلية ومعايير الاختيار.'],
       },
       {
-        title: 'المبحث الثالث: مواصفات ISO وAgile',
-        tag: 'ISO 21502 · Scrum',
-        points: ['تطور ISO 21500 إلى ISO 21502 ودورة Scrum المرن نحو القيمة.'],
+        title: 'المبحث الثالث: ISO والأطر المرنة (3 مطالب)',
+        tag: 'ISO 21502 · Scrum · AI',
+        points: ['تطور ISO 21502، دورة Scrum، وتحديات وآفاق التحول الرقمي والذكاء الاصطناعي.'],
       },
       {
-        title: 'دراسة حالة Siemens ومعركة المعايير',
-        tag: 'PM@Siemens + تطبيق حي',
-        points: ['قياس تطبيق المباحث الثلاثة في سيمنز، متبوعاً بلعبة معركة المعايير التفاعلية.'],
+        title: 'دراسة حالة Siemens والخاتمة والمعركة',
+        tag: 'PM@Siemens + الخاتمة + اللعبة',
+        points: ['قياس تطبيق المعايير في سيمنز، خلاصة وتوصيات، ثم لعبة معركة المعايير التفاعلية.'],
       },
     ],
     keyTakeaway:
@@ -47,7 +47,7 @@ export const slidesPart1: SlideData[] = [
     sectionNumber: 1,
     sectionTitle: 'المقدمة',
     subSectionTitle: 'إشكالية توحيد ممارسات إدارة المشاريع',
-    presenterStudent: 'المقدمة',
+    presenterStudent: 'الطالب 5',
     layout: 'cards-grid',
     title: 'المقدمة: إشكالية توحيد ممارسات إدارة المشاريع عالمياً',
     subtitle: 'لماذا تتعثر المشاريع رغم توافر التمويل والكفاءات؟',
@@ -87,7 +87,7 @@ export const slidesPart1: SlideData[] = [
     sectionNumber: 2,
     sectionTitle: 'المبحث الأول: الإطار المفاهيمي',
     subSectionTitle: 'المطلب الأول: ماهية إدارة المشاريع وتوحيد الممارسات',
-    presenterStudent: 'المبحث الأول',
+    presenterStudent: 'الطالب 1',
     layout: 'cards-grid',
     title: 'ماهية إدارة المشاريع وأهمية توحيد لغة العمل العالمية',
     subtitle: 'من إدارة القيود التقليدية إلى منظومة خلق القيمة الموحدة',
@@ -127,7 +127,7 @@ export const slidesPart1: SlideData[] = [
     sectionNumber: 2,
     sectionTitle: 'المبحث الأول: الإطار المفاهيمي',
     subSectionTitle: 'المطلب الثاني: المعيار القياسي مقابل المنهجية',
-    presenterStudent: 'المبحث الأول',
+    presenterStudent: 'الطالب 1',
     layout: 'comparison-table',
     title: 'التمييز المباشر: المعيار القياسي (Standard) مقابل المنهجية (Methodology)',
     subtitle: 'مقارنة مفتوحة تفك التداخل المصطلحي بين "ماذا ننجز؟" و"كيف ننفذ؟"',
@@ -161,13 +161,53 @@ export const slidesPart1: SlideData[] = [
       'المعيار يجيب عن سؤال "ماذا يجب تحقيقه؟"، بينما تشرح المنهجية "كيف ننفذه خطوة بخطوة؟".',
   },
 
-  // SLIDE 5: Chapter 2 - Req 1: PMBOK 7 vs PRINCE2 (Open Visual Cards + Real Examples)
+  // SLIDE 5 (NEW): Chapter 1 - Req 3: Historical Evolution & Governance Role
   {
     id: 5,
+    sectionNumber: 2,
+    sectionTitle: 'المبحث الأول: الإطار المفاهيمي',
+    subSectionTitle: 'المطلب الثالث: التطور التاريخي للمعايير ودورها في الحوكمة',
+    presenterStudent: 'الطالب 2',
+    layout: 'cards-grid',
+    title: 'التطور التاريخي للمعايير الدولية ودورها في حوكمة المشاريع ورفع كفاءتها',
+    subtitle: 'من أدوات الجدولة الهندسية في الستينيات إلى منظومات الحوكمة والقيمة العالمية',
+    academicCitation: 'Morris (2013) · IPMA (1965) · PMI (1969) · ISO 21502 (2020)',
+    leadParagraph:
+      'تطورت إدارة المشاريع خلال ستة عقود من تقنيات جدولة هندسية ضيقة إلى معايير دولية تضبط الحوكمة وترفع كفاءة الأداء.',
+    cards: [
+      {
+        title: 'التحول من الجدولة إلى التوحيد العالمي',
+        tag: '1960s ◄ 2020',
+        points: [
+          'انتقلت الممارسة من الأساليب الهندسية التقليدية إلى تأسيس IPMA وPMI ثم صدور PRINCE2 ومواصفات ISO.',
+        ],
+      },
+      {
+        title: 'ضبط الحوكمة والصلاحيات والمساءلة',
+        tag: 'حوكمة المشاريع',
+        points: [
+          'تحدد المعايير الدولية سلاسل القرار والمسؤوليات بوضوح، وتعزز الشفافية والرقابة المستمرة.',
+        ],
+      },
+      {
+        title: 'رفع الكفاءة وتقليل مخاطر الفشل',
+        tag: 'كفاءة مالية وزمنية',
+        points: [
+          'تقلص الاعتماد على الاجتهاد العشوائي وتحد من تجاوز التكاليف وتأخر التسليم في المشاريع الكبرى.',
+        ],
+      },
+    ],
+    keyTakeaway:
+      'التراكم التاريخي للمعايير حوّل إدارة المشاريع إلى منظومة حوكمة دولية ترفع الكفاءة وتقلل مخاطر الفشل.',
+  },
+
+  // SLIDE 6: Chapter 2 - Req 1: PMBOK 7 vs PRINCE2 (Open Visual Cards + Real Examples)
+  {
+    id: 6,
     sectionNumber: 3,
     sectionTitle: 'المبحث الثاني: أبرز المرجعيات والمنهجيات العالمية',
     subSectionTitle: 'المطلب الأول: دليل PMBOK ومنهجية PRINCE2',
-    presenterStudent: 'المبحث الثاني',
+    presenterStudent: 'الطالب 2',
     layout: 'cards-grid',
     title: 'المقارنة المرئية: دليل PMBOK 7 ومنهجية PRINCE2',
     subtitle: 'تكامل "المبادئ وتسليم القيمة" مع "الحوكمة والمبرر التجاري المستمر"',

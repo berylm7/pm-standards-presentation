@@ -8,6 +8,12 @@ import {
   Award,
   Layers,
   ShieldCheck,
+  History,
+  GitCompare,
+  Cpu,
+  AlertTriangle,
+  Swords,
+  ChevronLeft,
 } from 'lucide-react';
 
 /**
@@ -792,7 +798,429 @@ export const SiemensHybridDualDiagram: React.FC = () => (
 );
 
 /**
- * SLIDE 14: Conclusion — 3 Open Practical Recommendations Panel
+ * SLIDE 5 (NEW): Chapter 1 Req 3 — Animated Horizontal Historical Timeline -> 3 Impact Indicators
+ */
+export const StandardsHistoryTimelineDiagram: React.FC = () => (
+  <div
+    dir="rtl"
+    className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
+  >
+    <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0 gap-2">
+      <span className="text-xs sm:text-sm font-black text-[#FFFFFF] flex items-center gap-2">
+        <History className="w-4 h-4 text-[#38BDF8] shrink-0" />
+        الخط الزمني لتطور المعايير الدولية وأثرها في الحوكمة
+      </span>
+      <span dir="ltr" className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#38BDF8]/40 text-[#38BDF8] shrink-0">
+        1960s → 2020
+      </span>
+    </div>
+
+    <div className="flex-1 flex items-center justify-center min-h-0">
+      <svg
+        viewBox="0 0 560 272"
+        className="w-full h-auto max-h-[275px] select-none"
+        role="img"
+        aria-label="خط زمني متحرك لتطور المعايير الدولية إلى مؤشرات الأثر الثلاثة"
+      >
+        {/* Horizontal Timeline Track (RTL: Right -> Left) */}
+        <line
+          x1="490"
+          y1="72"
+          x2="70"
+          y2="72"
+          stroke="#38BDF8"
+          strokeWidth="3"
+          className="animate-svg-flow"
+        />
+        <circle r="4.5" fill="#38BDF8">
+          <animateMotion dur="3.4s" repeatCount="indefinite" path="M 490 72 L 70 72" />
+        </circle>
+
+        {/* Stage 1 (Right): 1960s PERT/CPM */}
+        <rect x="424" y="16" width="124" height="114" rx="13" fill="#18181B" stroke="#38BDF8" strokeWidth="2" />
+        <rect x="448" y="25" width="76" height="20" rx="6" fill="#27272A" />
+        <text x="486" y="39" textAnchor="middle" fill="#38BDF8" fontSize="10.5" fontWeight="800">
+          الستينيات
+        </text>
+        <text x="486" y="64" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="800">
+          أدوات الجدولة
+        </text>
+        <text x="486" y="84" textAnchor="middle" fill="#7DD3FC" fontSize="11" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          PERT / CPM
+        </text>
+        <text x="486" y="108" textAnchor="middle" fill="#D4D4D8" fontSize="9.5">
+          أساليب هندسية تقليدية
+        </text>
+
+        {/* Arrow 1 -> 2 */}
+        <polygon points="409,72 420,66 420,78" fill="#38BDF8" />
+
+        {/* Stage 2: 1965-1969 IPMA & PMI */}
+        <rect x="286" y="16" width="122" height="114" rx="13" fill="#18181B" stroke="#10B981" strokeWidth="2" />
+        <rect x="307" y="25" width="80" height="20" rx="6" fill="#27272A" />
+        <text x="347" y="39" textAnchor="middle" fill="#10B981" fontSize="10.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          1965 – 1969
+        </text>
+        <text x="347" y="64" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="800">
+          التأسيس المؤسسي
+        </text>
+        <text x="347" y="84" textAnchor="middle" fill="#6EE7B7" fontSize="11" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          IPMA · PMI
+        </text>
+        <text x="347" y="108" textAnchor="middle" fill="#D4D4D8" fontSize="9.5">
+          ميلاد الهيئات المهنية
+        </text>
+
+        {/* Arrow 2 -> 3 */}
+        <polygon points="271,72 282,66 282,78" fill="#10B981" />
+
+        {/* Stage 3: 1980s-1990s PMBOK & PRINCE2 */}
+        <rect x="148" y="16" width="122" height="114" rx="13" fill="#18181B" stroke="#A855F7" strokeWidth="2" />
+        <rect x="163" y="25" width="92" height="20" rx="6" fill="#27272A" />
+        <text x="209" y="39" textAnchor="middle" fill="#A855F7" fontSize="10" fontWeight="800">
+          80s – 90s
+        </text>
+        <text x="209" y="64" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="800">
+          تقنين المنهجيات
+        </text>
+        <text x="209" y="84" textAnchor="middle" fill="#D8B4FE" fontSize="10.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          PMBOK · PRINCE2
+        </text>
+        <text x="209" y="108" textAnchor="middle" fill="#D4D4D8" fontSize="9.5">
+          أدلة وبوابات قياسية
+        </text>
+
+        {/* Arrow 3 -> 4 */}
+        <polygon points="133,72 144,66 144,78" fill="#A855F7" />
+
+        {/* Stage 4 (Left): 2012-2020 ISO & Agile Value */}
+        <rect x="10" y="16" width="122" height="114" rx="13" fill="#18181B" stroke="#F59E0B" strokeWidth="2.4" />
+        <rect x="27" y="25" width="88" height="20" rx="6" fill="#27272A" />
+        <text x="71" y="39" textAnchor="middle" fill="#F59E0B" fontSize="10.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          2012 – 2020
+        </text>
+        <text x="71" y="64" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="800">
+          التوحيد والقيمة
+        </text>
+        <text x="71" y="84" textAnchor="middle" fill="#FCD34D" fontSize="10.2" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          ISO 21500/21502
+        </text>
+        <text x="71" y="108" textAnchor="middle" fill="#D4D4D8" fontSize="9.5">
+          الأطر المرنة وتسليم القيمة
+        </text>
+
+        {/* Final Converging Animated Arrow Down -> 3 Impact Indicators */}
+        <path
+          d="M 71 132 L 71 156 L 280 156 L 280 176"
+          fill="none"
+          stroke="#F59E0B"
+          strokeWidth="2.6"
+          className="animate-svg-flow"
+        />
+        <line x1="280" y1="156" x2="462" y2="176" stroke="#38BDF8" strokeWidth="2.2" className="animate-svg-flow" />
+        <line x1="280" y1="156" x2="98" y2="176" stroke="#10B981" strokeWidth="2.2" className="animate-svg-flow" />
+        <circle r="4.5" fill="#F59E0B">
+          <animateMotion dur="2.1s" repeatCount="indefinite" path="M 71 132 L 71 156 L 280 156 L 280 176" />
+        </circle>
+
+        {/* Impact 1: Clear Governance */}
+        <rect x="378" y="180" width="170" height="76" rx="13" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
+        <text x="463" y="207" textAnchor="middle" fill="#38BDF8" fontSize="12.5" fontWeight="800">
+          1. حوكمة واضحة
+        </text>
+        <text x="463" y="229" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
+          ضبط الصلاحيات والمساءلة
+        </text>
+        <text x="463" y="246" textAnchor="middle" fill="#7DD3FC" fontSize="9.5">
+          وشفافية القرار المؤسسي
+        </text>
+
+        {/* Impact 2: Financial & Time Efficiency */}
+        <rect x="195" y="180" width="170" height="76" rx="13" fill="#18181B" stroke="#10B981" strokeWidth="2.2" />
+        <text x="280" y="207" textAnchor="middle" fill="#10B981" fontSize="12.5" fontWeight="800">
+          2. كفاءة مالية وزمنية
+        </text>
+        <text x="280" y="229" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
+          تقليل تجاوز التكاليف
+        </text>
+        <text x="280" y="246" textAnchor="middle" fill="#6EE7B7" fontSize="9.5">
+          والحد من مخاطر الفشل
+        </text>
+
+        {/* Impact 3: Global Work Language */}
+        <rect x="12" y="180" width="170" height="76" rx="13" fill="#18181B" stroke="#F59E0B" strokeWidth="2.2" />
+        <text x="97" y="207" textAnchor="middle" fill="#F59E0B" fontSize="12.5" fontWeight="800">
+          3. لغة عمل عالمية
+        </text>
+        <text x="97" y="229" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
+          مصطلحات وتقارير موحدة
+        </text>
+        <text x="97" y="246" textAnchor="middle" fill="#FCD34D" fontSize="9.5">
+          عبر الفرق والقطاعات
+        </text>
+      </svg>
+    </div>
+  </div>
+);
+
+/**
+ * SLIDE 8 (NEW): Chapter 2 Req 3 — Open Analytical Table (PMBOK 7 | PRINCE2 | IPMA ICB) + Decision Flow
+ */
+export const MethodologyComparisonAndDecisionDiagram: React.FC = () => {
+  const rows = [
+    {
+      criterion: 'التركيز الأساسي',
+      pmbok: 'المبادئ والقيمة (12 مبدأ · 8 نطاقات)',
+      prince2: 'الحوكمة والعمليات والمبرر التجاري',
+      ipma: 'كفاءة الأفراد والقائد (29 عنصراً)',
+    },
+    {
+      criterion: 'درجة المرونة',
+      pmbok: 'عالية عبر التكييف (Tailoring)',
+      prince2: 'مضبوطة ببوابات ومراحل محددة',
+      ipma: 'مرنة ومرتبطة بنضج المدير',
+    },
+    {
+      criterion: 'البيئة الأنسب',
+      pmbok: 'مشاريع معقدة متعددة التخصصات',
+      prince2: 'مؤسسات حكومية وعالية الرقابة',
+      ipma: 'برامج تأهيل وتصنيف القادة',
+    },
+  ];
+
+  const decisionPaths = [
+    {
+      need: 'حاجة لحوكمة صارمة',
+      target: 'PRINCE2',
+      color: '#A855F7',
+    },
+    {
+      need: 'مشاريع معقدة متعددة التخصصات',
+      target: 'PMBOK 7',
+      color: '#38BDF8',
+    },
+    {
+      need: 'تأهيل وتطوير قادة المشاريع',
+      target: 'IPMA ICB',
+      color: '#10B981',
+    },
+  ];
+
+  return (
+    <div
+      dir="rtl"
+      className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 shadow-lg slide-visual-reveal"
+    >
+      <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2 shrink-0 gap-2">
+        <span className="text-xs sm:text-sm font-black text-[#FFFFFF] flex items-center gap-2">
+          <GitCompare className="w-4 h-4 text-[#A855F7] shrink-0" />
+          مقارنة تحليلية مفتوحة + مخطط قرار الاختيار السريع
+        </span>
+        <span className="text-[10.5px] font-bold px-2 py-0.5 rounded bg-[#18181B] border border-[#A855F7]/40 text-[#A855F7] shrink-0">
+          Decision Matrix
+        </span>
+      </div>
+
+      {/* Open Analytical Table */}
+      <div className="overflow-x-auto shrink-0">
+        <table className="w-full text-right border-collapse rounded-xl overflow-hidden bg-[#18181B] border border-[#3F3F46] text-[11px] sm:text-xs">
+          <thead>
+            <tr className="bg-[#202024] border-b border-[#3F3F46]">
+              <th className="p-2 font-black text-[#A1A1AA]">معيار المقارنة</th>
+              <th dir="ltr" className="p-2 font-mono font-black text-[#38BDF8] text-right">
+                PMBOK 7
+              </th>
+              <th dir="ltr" className="p-2 font-mono font-black text-[#A855F7] text-right">
+                PRINCE2
+              </th>
+              <th dir="ltr" className="p-2 font-mono font-black text-[#10B981] text-right">
+                IPMA ICB
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, idx) => (
+              <tr key={idx} className="border-b border-[#27272A] last:border-0">
+                <td className="p-2 font-black text-[#FFFFFF] whitespace-nowrap">{r.criterion}</td>
+                <td className="p-2 text-[#E0F2FE] font-semibold leading-snug">
+                  <BidiText text={r.pmbok} />
+                </td>
+                <td className="p-2 text-[#F3E8FF] font-semibold leading-snug">
+                  <BidiText text={r.prince2} />
+                </td>
+                <td className="p-2 text-[#D1FAE5] font-semibold leading-snug">
+                  <BidiText text={r.ipma} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Animated Decision Flow */}
+      <div className="flex-1 min-h-0 rounded-xl bg-[#18181B] border border-[#3F3F46] p-2.5 sm:p-3 flex flex-col justify-center gap-2">
+        <div className="text-[11px] font-black text-[#F59E0B] flex items-center gap-1.5">
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <span>مخطط القرار السريع لاختيار المنهجية الأنسب:</span>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          {decisionPaths.map((p, idx) => (
+            <div
+              key={p.target}
+              className={`grid grid-cols-[1fr_auto_auto] items-center gap-2 rounded-lg bg-[#27272A] border border-[#3F3F46] px-2.5 py-1.5 slide-stagger-${
+                idx + 1
+              }`}
+            >
+              <span className="text-[11px] sm:text-xs font-bold text-[#F4F4F5] truncate">
+                {p.need}
+              </span>
+
+              <svg viewBox="0 0 46 16" className="w-10 h-4 shrink-0 select-none">
+                <line
+                  x1="42"
+                  y1="8"
+                  x2="10"
+                  y2="8"
+                  stroke={p.color}
+                  strokeWidth="2.4"
+                  className="animate-svg-flow"
+                />
+                <polygon points="4,8 13,3 13,13" fill={p.color} />
+                <circle r="2.8" fill={p.color}>
+                  <animateMotion dur="1.7s" begin={`${idx * 0.35}s`} repeatCount="indefinite" path="M 42 8 L 8 8" />
+                </circle>
+              </svg>
+
+              <span
+                dir="ltr"
+                className="font-mono text-[11px] sm:text-xs font-black px-2.5 py-0.5 rounded-md bg-[#18181B] border shrink-0 min-w-[78px] text-center"
+                style={{ color: p.color, borderColor: `${p.color}88` }}
+              >
+                {p.target}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * SLIDE 11 (NEW): Chapter 3 Req 3 — Opposing Dual-Column Animated Transformation Diagram (Challenges -> AI & Future Horizons)
+ */
+export const ChallengesVsAiOutlookDiagram: React.FC = () => {
+  const pairs = [
+    {
+      challengeTitle: 'مقاومة التغيير الثقافي',
+      challengeDesc: 'تمسك الفرق بالأساليب التقليدية وصعوبة تبني ثقافة قياسية جديدة داخل المؤسسات.',
+      horizonTitle: 'التنبؤ بالمخاطر والجدولة بالذكاء الاصطناعي',
+      horizonDesc: 'توظيف الذكاء الاصطناعي في التنبؤ المبكر بالمخاطر وأتمتة الجدولة ودعم القرار.',
+      color: '#38BDF8',
+    },
+    {
+      challengeTitle: 'البيروقراطية عند التطبيق الحرفي',
+      challengeDesc: 'تحول النماذج والوثائق المعيارية إلى عبء إجرائي يبطئ الإنجاز عند نسخها دون تكييف.',
+      horizonTitle: 'تصاعد النماذج الهجينة (Hybrid PM)',
+      horizonDesc: 'الدمج الذكي بين انضباط الحوكمة القياسية ومرونة الأطر الرشيقة في التنفيذ.',
+      color: '#10B981',
+    },
+    {
+      challengeTitle: 'فجوة المهارات الرقمية',
+      challengeDesc: 'نقص الكفاءات القادرة على تشغيل أدوات التحليل والبيانات ضمن بيئة المشاريع الحديثة.',
+      horizonTitle: 'الاستدامة وتقديم القيمة المستمرة',
+      horizonDesc: 'التركيز على الأثر الاقتصادي والبيئي المستدام وتعظيم القيمة الفعلية للمستفيدين.',
+      color: '#F59E0B',
+    },
+  ];
+
+  return (
+    <div
+      dir="rtl"
+      className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 shadow-lg slide-visual-reveal"
+    >
+      <div className="flex items-center justify-between border-b border-[#3F3F46] pb-2 shrink-0 gap-2">
+        <span className="text-xs sm:text-sm font-black text-[#FFFFFF] flex items-center gap-2">
+          <Cpu className="w-4 h-4 text-[#10B981] shrink-0" />
+          مخطط التحول المزدوج: التحديات الحالية ◄ الآفاق والذكاء الاصطناعي
+        </span>
+        <span dir="ltr" className="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-[#18181B] border border-[#10B981]/40 text-[#10B981] shrink-0">
+          AI · Hybrid · Value
+        </span>
+      </div>
+
+      {/* Column Headers */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 shrink-0 text-[11px] font-black">
+        <div className="rounded-lg bg-[#18181B] border border-[#EF4444]/50 px-2.5 py-1 text-[#FCA5A5] flex items-center gap-1.5">
+          <AlertTriangle className="w-3.5 h-3.5 text-[#EF4444] shrink-0" />
+          <span>التحديات الحالية (3 عوائق)</span>
+        </div>
+        <span className="text-[10px] font-bold text-[#F59E0B] px-1">تحوّل</span>
+        <div className="rounded-lg bg-[#18181B] border border-[#10B981]/50 px-2.5 py-1 text-[#6EE7B7] flex items-center gap-1.5">
+          <Sparkles className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+          <span>الآفاق والذكاء الاصطناعي</span>
+        </div>
+      </div>
+
+      {/* 3 Opposing Transformation Rows with Animated Arrows */}
+      <div className="flex-1 flex flex-col justify-center gap-2 min-h-0">
+        {pairs.map((item, idx) => (
+          <div
+            key={idx}
+            className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 slide-stagger-${idx + 1}`}
+          >
+            {/* Right: Challenge */}
+            <div className="h-full rounded-xl bg-[#18181B] border border-[#EF4444]/40 p-2.5 flex flex-col justify-center gap-0.5">
+              <div className="text-[11px] sm:text-xs font-black text-[#FCA5A5] leading-snug">
+                {idx + 1}. {item.challengeTitle}
+              </div>
+              <p className="text-[10.5px] sm:text-[11px] text-[#D4D4D8] leading-snug">
+                {item.challengeDesc}
+              </p>
+            </div>
+
+            {/* Center: Animated Transformation Arrow (RTL: Right -> Left) */}
+            <svg viewBox="0 0 42 20" className="w-8 sm:w-10 h-5 shrink-0 select-none">
+              <line
+                x1="38"
+                y1="10"
+                x2="9"
+                y2="10"
+                stroke={item.color}
+                strokeWidth="2.6"
+                className="animate-svg-flow"
+              />
+              <polygon points="3,10 12,4 12,16" fill={item.color} />
+              <circle r="3" fill={item.color}>
+                <animateMotion dur="1.8s" begin={`${idx * 0.4}s`} repeatCount="indefinite" path="M 38 10 L 6 10" />
+              </circle>
+            </svg>
+
+            {/* Left: AI & Future Horizon */}
+            <div
+              className="h-full rounded-xl bg-[#18181B] border p-2.5 flex flex-col justify-center gap-0.5"
+              style={{ borderColor: `${item.color}88` }}
+            >
+              <div
+                className="text-[11px] sm:text-xs font-black leading-snug"
+                style={{ color: item.color }}
+              >
+                <BidiText text={`${idx + 1}. ${item.horizonTitle}`} />
+              </div>
+              <p className="text-[10.5px] sm:text-[11px] text-[#F4F4F5] leading-snug">
+                <BidiText text={item.horizonDesc} />
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/**
+ * SLIDE 16: Conclusion — 3 Open Practical Recommendations Panel
  */
 export const ConclusionRecommendationsPanel: React.FC = () => {
   const recs = [
@@ -862,9 +1290,11 @@ export const ConclusionRecommendationsPanel: React.FC = () => {
 };
 
 /**
- * SLIDE 15: References & Academic Discussion Summary Panel
+ * SLIDE 17: References & Academic Discussion Summary Panel (+ Direct Battle CTA)
  */
-export const ReferencesSummaryPanel: React.FC = () => (
+export const ReferencesSummaryPanel: React.FC<{ onGoToBattle?: () => void }> = ({
+  onGoToBattle,
+}) => (
   <div
     dir="rtl"
     className="w-full h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
@@ -900,14 +1330,26 @@ export const ReferencesSummaryPanel: React.FC = () => (
       ))}
     </div>
 
-    <div className="rounded-xl bg-[#18181B] border border-[#10B981]/50 p-3.5 text-center space-y-1 shrink-0">
+    <div className="rounded-xl bg-[#18181B] border border-[#10B981]/50 p-3 text-center space-y-2 shrink-0">
       <div className="flex items-center justify-center gap-2 text-sm font-black text-[#FFFFFF]">
         <ShieldCheck className="w-4 h-4 text-[#10B981]" />
         <span>شكراً لحسن الإصغاء — نرحب بأسئلتكم ومناقشاتكم</span>
       </div>
-      <p className="text-xs text-[#A1A1AA]">
-        اضغط حرف (G) للانتقال الفوري لأي شريحة أو العودة إلى لعبة معركة المعايير.
-      </p>
+      {onGoToBattle ? (
+        <button
+          type="button"
+          onClick={onGoToBattle}
+          className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-l from-[#10B981] to-[#38BDF8] hover:brightness-110 active:scale-[0.99] text-[#18181B] text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer min-h-[42px]"
+        >
+          <Swords className="w-4 h-4 shrink-0" />
+          <span>الانتقال إلى لعبة معركة المعايير (الشريحة 18)</span>
+          <ChevronLeft className="w-4 h-4 shrink-0" />
+        </button>
+      ) : (
+        <p className="text-xs text-[#A1A1AA]">
+          اضغط حرف (G) للانتقال الفوري لأي شريحة أو الدخول إلى لعبة معركة المعايير.
+        </p>
+      )}
     </div>
   </div>
 );

@@ -8,6 +8,7 @@ import {
   calculateBattleOutcome,
   resolveWaveBattleState,
   getSlideVisualWidgetType,
+  SIX_STUDENT_ASSIGNMENTS,
 } from './presentationHelpers';
 import {
   AllSessionVotesMap,
@@ -31,12 +32,47 @@ import {
   pickRandomAvatarId,
 } from '../components/BattleAvatars';
 
-test('Presentation has 15 concise academic slides (1..15) with Siemens PM@Siemens case study and exact cover title', () => {
-  assert.equal(ALL_SLIDES.length, 15);
-  assert.equal(TOTAL_SLIDES_COUNT, 15);
+test('Presentation has 18 concise academic slides (3 chapters x 3 reqs + PM@Siemens + Closing + Battle Game) and 6-student distribution', () => {
+  assert.equal(ALL_SLIDES.length, 18);
+  assert.equal(TOTAL_SLIDES_COUNT, 18);
+  assert.equal(SIX_STUDENT_ASSIGNMENTS.length, 6);
   assert.equal(ALL_SLIDES[0].title, 'المرجعيات والمعايير الدولية المعتمدة في إدارة المشاريع');
-  assert.ok(ALL_SLIDES[8].title.includes('سيمنز'), 'Slide 9 must introduce Siemens case study');
-  assert.equal(ALL_SLIDES[12].layout, 'battle-game', 'Slide 13 must be the Battle of Standards game');
+
+  // Verify the 3 new third-requirement slides in exact positions (5, 8, 11)
+  assert.ok(ALL_SLIDES[4].subSectionTitle?.includes('المطلب الثالث'), 'Slide 5 must be Ch1 Req 3');
+  assert.equal(getSlideVisualWidgetType(ALL_SLIDES[4]), 'standards-timeline');
+  assert.ok(ALL_SLIDES[7].subSectionTitle?.includes('المطلب الثالث'), 'Slide 8 must be Ch2 Req 3');
+  assert.equal(getSlideVisualWidgetType(ALL_SLIDES[7]), 'methodology-selection');
+  assert.ok(ALL_SLIDES[10].subSectionTitle?.includes('المطلب الثالث'), 'Slide 11 must be Ch3 Req 3');
+  assert.equal(getSlideVisualWidgetType(ALL_SLIDES[10]), 'digital-ai-outlook');
+
+  // Verify Siemens case study (12..15), Closing/Refs (16..17), and Battle Game (18)
+  assert.ok(ALL_SLIDES[11].title.includes('سيمنز'), 'Slide 12 must introduce Siemens case study');
+  assert.equal(getSlideVisualWidgetType(ALL_SLIDES[14]), 'siemens-impact');
+  assert.equal(getSlideVisualWidgetType(ALL_SLIDES[15]), 'conclusion-recs');
+  assert.equal(getSlideVisualWidgetType(ALL_SLIDES[16]), 'references-summary');
+  assert.equal(ALL_SLIDES[17].layout, 'battle-game', 'Slide 18 must be the Battle of Standards game');
+
+  // Verify exact 6-student mapping across slides 2..18
+  const expectedStudents: Record<number, string> = {
+    2: 'الطالب 5',
+    3: 'الطالب 1',
+    4: 'الطالب 1',
+    5: 'الطالب 2',
+    6: 'الطالب 2',
+    7: 'الطالب 3',
+    8: 'الطالب 3',
+    9: 'الطالب 4',
+    10: 'الطالب 4',
+    11: 'الطالب 5',
+    12: 'الطالب 6',
+    13: 'الطالب 6',
+    14: 'الطالب 6',
+    15: 'الطالب 6',
+    16: 'الطالب 5',
+    17: 'الطالب 5',
+    18: 'الطالب 6',
+  };
 
   ALL_SLIDES.forEach((slide, idx) => {
     assert.equal(slide.id, idx + 1, `Slide at index ${idx} should have id ${idx + 1}`);
@@ -49,6 +85,13 @@ test('Presentation has 15 concise academic slides (1..15) with Siemens PM@Siemen
       slide.presenterStudent && slide.presenterStudent.trim().length > 0,
       `Slide ${slide.id} must have a presenterStudent badge`
     );
+    if (expectedStudents[slide.id]) {
+      assert.equal(
+        slide.presenterStudent,
+        expectedStudents[slide.id],
+        `Slide ${slide.id} should be assigned to ${expectedStudents[slide.id]}`
+      );
+    }
   });
 });
 
