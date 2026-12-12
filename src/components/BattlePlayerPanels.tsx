@@ -268,12 +268,13 @@ export const FinishedLeaderboardPanel: React.FC<{
   avgAccuracy,
   onRequestReset,
 }) => {
+  const halfWaves = Math.floor(TOTAL_WAVES / 2);
   const resolvedFinalOutcome =
     battle.finalOutcome !== 'ongoing'
       ? battle.finalOutcome
-      : battle.knightWins > 4
+      : battle.knightWins > halfWaves
       ? 'knight-win'
-      : battle.knightWins < 4
+      : battle.knightWins < halfWaves
       ? 'book-win'
       : 'draw';
 
@@ -305,7 +306,7 @@ export const FinishedLeaderboardPanel: React.FC<{
               {resolvedFinalOutcome === 'knight-win'
                 ? 'انتصار CJ — بطل المعايير يقضي على Big Smoke!'
                 : resolvedFinalOutcome === 'draw'
-                ? 'تعادل ملحمي! (4 فوز لـ CJ مقابل 4 لـ Big Smoke)'
+                ? `تعادل ملحمي! (${battle.knightWins} فوز لـ CJ مقابل ${battle.bookWins} لـ Big Smoke)`
                 : 'فوز Big Smoke — زعيم الفوضى يحسم المعركة بالمضرب!'}
             </h2>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] sm:text-xs font-bold text-[#94A3B8] tabular-nums mt-0.5">

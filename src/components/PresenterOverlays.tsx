@@ -213,7 +213,7 @@ export const SlideOverviewGrid: React.FC<SlideOverviewGridProps> = ({
       case 'siemens-impact':
         return 'لوحة قياس Siemens (قبل vs بعد)';
       case 'battle-game':
-        return '⚔️ لعبة معركة المعايير (8 أسئلة + لوحة الترتيب)';
+        return '⚔️ لعبة معركة المعايير (10 أسئلة + لوحة الترتيب)';
       case 'conclusion-recs':
         return '3 نتائج + 3 توصيات عملية';
       case 'references-summary':

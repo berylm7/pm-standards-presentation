@@ -198,22 +198,22 @@ export const ProjectTriangleAndLanguageDiagram: React.FC = () => (
   >
     <div className="flex flex-wrap items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0 gap-2">
       <span className="text-xs sm:text-sm font-black text-[#FFFFFF]">
-        مثلث قيود المشروع وتوحيد لغة العمل العالمية
+        المثلث الحديدي الموسّع (6 قيود) وفوائد توحيد اللغة العالمية
       </span>
       <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#10B981]/40 text-[#10B981]">
-        منظومة القيمة
+        6 قيود · 4 فوائد
       </span>
     </div>
 
     <div className="flex-1 flex items-center justify-center min-h-0 w-full max-w-full">
       <svg
-        viewBox="0 0 500 240"
-        className="w-full max-w-full h-auto max-h-[240px] select-none"
+        viewBox="0 0 500 245"
+        className="w-full max-w-full h-auto max-h-[245px] select-none"
         role="img"
-        aria-label="مثلث إدارة المشاريع وتوحيد اللغة المهنية"
+        aria-label="المثلث الحديدي الموسع ذو القيود الستة لإدارة المشاريع"
       >
         <polygon
-          points="250,34 416,204 84,204"
+          points="250,36 418,206 82,206"
           fill="#18181B"
           fillOpacity="0.7"
           stroke="#52525B"
@@ -221,52 +221,53 @@ export const ProjectTriangleAndLanguageDiagram: React.FC = () => (
           className="animate-svg-flow"
         />
         <circle r="5" fill="#38BDF8">
-          <animateMotion dur="4.2s" repeatCount="indefinite" path="M 250 34 L 416 204 L 84 204 Z" />
+          <animateMotion dur="4.2s" repeatCount="indefinite" path="M 250 36 L 418 206 L 82 206 Z" />
         </circle>
 
-        <rect x="168" y="8" width="164" height="50" rx="11" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
-        <text x="250" y="29" textAnchor="middle" fill="#38BDF8" fontSize="13" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-          SCOPE
+        <rect x="164" y="6" width="172" height="52" rx="11" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
+        <text x="250" y="27" textAnchor="middle" fill="#38BDF8" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          SCOPE · QUALITY
         </text>
-        <text x="250" y="48" textAnchor="middle" fill="#FFFFFF" fontSize="13" fontWeight="700">
-          النطاق والجودة
+        <text x="250" y="47" textAnchor="middle" fill="#FFFFFF" fontSize="13" fontWeight="700">
+          النطاق + الجودة
         </text>
 
-        <rect x="334" y="178" width="156" height="50" rx="11" fill="#18181B" stroke="#10B981" strokeWidth="2.2" />
-        <text x="412" y="199" textAnchor="middle" fill="#10B981" fontSize="13" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-          TIME
+        <rect x="330" y="180" width="162" height="52" rx="11" fill="#18181B" stroke="#10B981" strokeWidth="2.2" />
+        <text x="411" y="201" textAnchor="middle" fill="#10B981" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          TIME · SCHEDULE
         </text>
-        <text x="412" y="218" textAnchor="middle" fill="#FFFFFF" fontSize="13" fontWeight="700">
+        <text x="411" y="221" textAnchor="middle" fill="#FFFFFF" fontSize="13" fontWeight="700">
           الجدول الزمني
         </text>
 
-        <rect x="10" y="178" width="156" height="50" rx="11" fill="#18181B" stroke="#A855F7" strokeWidth="2.2" />
-        <text x="88" y="199" textAnchor="middle" fill="#A855F7" fontSize="13" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-          COST
+        <rect x="8" y="180" width="162" height="52" rx="11" fill="#18181B" stroke="#A855F7" strokeWidth="2.2" />
+        <text x="89" y="201" textAnchor="middle" fill="#A855F7" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          COST · RISK
         </text>
-        <text x="88" y="218" textAnchor="middle" fill="#FFFFFF" fontSize="13" fontWeight="700">
-          الميزانية والمخاطر
+        <text x="89" y="221" textAnchor="middle" fill="#FFFFFF" fontSize="13" fontWeight="700">
+          التكلفة + المخاطر
         </text>
 
-        <circle cx="250" cy="136" r="42" fill="#18181B" stroke="#F59E0B" strokeWidth="2.8" />
-        <text x="250" y="131" textAnchor="middle" fill="#F59E0B" fontSize="14" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+        <circle cx="250" cy="138" r="44" fill="#18181B" stroke="#F59E0B" strokeWidth="2.8" />
+        <text x="250" y="132" textAnchor="middle" fill="#F59E0B" fontSize="13.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
           VALUE
         </text>
-        <text x="250" y="151" textAnchor="middle" fill="#FFFFFF" fontSize="12.5" fontWeight="700">
+        <text x="250" y="152" textAnchor="middle" fill="#FFFFFF" fontSize="12.5" fontWeight="700">
           القيمة والأثر
         </text>
       </svg>
     </div>
 
-    <div className="rounded-xl bg-[#18181B] border border-[#38BDF8]/40 p-3 flex items-center gap-3 shrink-0">
-      <div className="w-9 h-9 rounded-lg bg-[#27272A] border border-[#38BDF8]/50 flex items-center justify-center shrink-0">
-        <Globe className="w-5 h-5 text-[#38BDF8]" />
+    <div className="rounded-xl bg-[#18181B] border border-[#38BDF8]/40 p-3 flex flex-col gap-2 shrink-0">
+      <div className="flex items-center gap-2 text-xs font-black text-[#38BDF8]">
+        <Globe className="w-4 h-4 shrink-0" />
+        <span>4 فوائد ملموسة لتوحيد لغة العمل والممارسات المهنية</span>
       </div>
-      <div className="min-w-0">
-        <div className="text-xs font-black text-[#38BDF8]">شريط توحيد لغة العمل العالمية</div>
-        <p className="text-xs text-[#F4F4F5] leading-snug break-words">
-          المصطلحات الموحدة (ميثاق المشروع، سجل المخاطر، بوابات القرار) تتيح لفرق متعددة الدول العمل بتناغم فوري.
-        </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11.5px] text-[#F4F4F5]">
+        <div className="rounded-lg bg-[#27272A] px-2.5 py-1.5">1. لغة وتقارير دولية موحدة</div>
+        <div className="rounded-lg bg-[#27272A] px-2.5 py-1.5">2. تكرار النجاح ومقارنة الأداء</div>
+        <div className="rounded-lg bg-[#27272A] px-2.5 py-1.5">3. تقليص النزاعات وازدواجية الجهد</div>
+        <div className="rounded-lg bg-[#27272A] px-2.5 py-1.5">4. تسريع دمج الكفاءات والحوكمة</div>
       </div>
     </div>
   </div>
@@ -296,16 +297,16 @@ export const PmbokVsPrince2VisualCompare: React.FC = () => (
             <span dir="ltr" className="font-mono text-sm font-black text-[#38BDF8]">PMBOK 7</span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#27272A] text-[#38BDF8]">PMI</span>
           </div>
-          <div className="text-xs font-black text-[#FFFFFF]">مرجع معرفي ومبدئي للقيمة</div>
-          <ul className="space-y-1.5 text-xs text-[#F4F4F5] pt-1">
-            <li>• 12 مبدأً توجيهياً للقيادة والفريق</li>
-            <li>• 8 نطاقات أداء مترابطة</li>
-            <li>• مرونة عالية بالتكييف (Tailoring)</li>
+          <div className="text-xs font-black text-[#FFFFFF]">مرجع معرفي قائم على المبادئ والقيمة</div>
+          <ul className="space-y-1.5 text-[11.5px] text-[#F4F4F5] pt-1 leading-snug">
+            <li>• <strong className="text-[#7DD3FC]">12 مبدأً:</strong> الإشراف، القيمة، التفكير النظمي، التكيّف والمرونة</li>
+            <li>• <strong className="text-[#7DD3FC]">8 نطاقات أداء:</strong> أصحاب المصلحة، الفريق، التخطيط، التسليم، القياس، عدم اليقين</li>
+            <li>• تكييف مرن (Tailoring) يواكب التنبؤي والهجين والمرن</li>
           </ul>
         </div>
         <div className="rounded-lg bg-[#27272A] border border-[#38BDF8]/40 px-2.5 py-1.5 text-[11px]">
           <span className="font-black text-[#38BDF8]">مثال واقعي: </span>
-          <span className="text-[#FFFFFF] font-bold">مشاريع NASA وBoeing</span>
+          <span className="text-[#FFFFFF] font-bold">مشاريع NASA وBoeing الفضائية والهندسية</span>
         </div>
       </div>
 
@@ -329,16 +330,16 @@ export const PmbokVsPrince2VisualCompare: React.FC = () => (
             <span dir="ltr" className="font-mono text-sm font-black text-[#A855F7]">PRINCE2</span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#27272A] text-[#A855F7]">PeopleCert</span>
           </div>
-          <div className="text-xs font-black text-[#FFFFFF]">منهجية حوكمة ومراحل مضبوطة</div>
-          <ul className="space-y-1.5 text-xs text-[#F4F4F5] pt-1">
-            <li>• مبرر تجاري مستمر (Business Case)</li>
-            <li>• صلاحيات صارمة (Project Board)</li>
-            <li>• الإدارة بالمراحل والاستثناء</li>
+          <div className="text-xs font-black text-[#FFFFFF]">منهجية حوكمة صارمة ومراحل إدارية</div>
+          <ul className="space-y-1.5 text-[11.5px] text-[#F4F4F5] pt-1 leading-snug">
+            <li>• <strong className="text-[#D8B4FE]">7 مبادئ:</strong> التبرير التجاري المستمر (Business Case) والتعلّم المستمر</li>
+            <li>• <strong className="text-[#D8B4FE]">الإدارة بالاستثناء:</strong> تفويض صلاحيات بهوامش سماح ومجلس مشروع</li>
+            <li>• <strong className="text-[#D8B4FE]">الإدارة بالمراحل:</strong> تقسيم العمل وبوابات قرار قبل كل مرحلة</li>
           </ul>
         </div>
         <div className="rounded-lg bg-[#27272A] border border-[#A855F7]/40 px-2.5 py-1.5 text-[11px]">
           <span className="font-black text-[#A855F7]">مثال واقعي: </span>
-          <span className="text-[#FFFFFF] font-bold">المشاريع الحكومية البريطانية</span>
+          <span className="text-[#FFFFFF] font-bold">المشاريع الحكومية البريطانية والأوروبية</span>
         </div>
       </div>
     </div>
@@ -362,19 +363,19 @@ export const IpmaCompetenceTriadDiagram: React.FC = () => (
   >
     <div className="flex flex-wrap items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0 gap-2">
       <span className="text-xs sm:text-sm font-black text-[#FFFFFF]">
-        مخطط كفاءات IPMA ICB4 الثلاثية (29 عنصر كفاءة)
+        عين الكفاءة في IPMA ICB4 (29 عنصراً + 4 مستويات اعتماد)
       </span>
-      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#10B981]/40 text-[#10B981]">
-        تقييم مدير المشروع
+      <span dir="ltr" className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#10B981]/40 text-[#10B981]">
+        Eye of Competence
       </span>
     </div>
 
     {/* MOBILE (<768px): Vertical Stacked Competence Pillars -> Bottom Hub */}
     <div className="flex md:hidden flex-col gap-2 w-full max-w-full">
       {[
-        { count: '14', title: 'الكفاءات التقنية', en: 'Practice', desc: 'النطاق · الزمن · التكلفة · المخاطر', color: '#38BDF8' },
-        { count: '10', title: 'الكفاءات السلوكية', en: 'People', desc: 'القيادة · التواصل · التفاوض', color: '#10B981' },
-        { count: '5', title: 'الكفاءات السياقية', en: 'Perspective', desc: 'الاستراتيجية · الحوكمة · الامتثال', color: '#A855F7' },
+        { count: '14', title: 'الكفاءات التقنية / الممارسة', en: 'Practice', desc: 'المتطلبات · الجدولة · الموارد · المخاطر · الجودة', color: '#38BDF8' },
+        { count: '10', title: 'الكفاءات السلوكية / الأفراد', en: 'People', desc: 'القيادة · التفاوض · حل النزاعات · التواصل', color: '#10B981' },
+        { count: '5', title: 'الكفاءات السياقية / المنظور', en: 'Perspective', desc: 'الاستراتيجية · الحوكمة · الامتثال · الثقافة', color: '#A855F7' },
       ].map((p) => (
         <div
           key={p.en}
@@ -399,83 +400,112 @@ export const IpmaCompetenceTriadDiagram: React.FC = () => (
         </div>
       ))}
 
-      <MobileDownArrow color="#F59E0B" />
+      <MobileDownArrow color="#F59E0B" label="مستويات الاعتماد الأربعة" />
 
-      <div className="rounded-xl bg-[#18181B] border-2 border-[#F59E0B] p-3 text-center space-y-1">
-        <div className="text-xs font-black text-[#F59E0B]">
-          تقييم كفاءة «مدير المشروع» نفسه (ليس المشروع فقط)
+      <div className="rounded-xl bg-[#18181B] border-2 border-[#F59E0B] p-3 space-y-2">
+        <div className="text-xs font-black text-[#F59E0B] text-center">
+          تدرّج شهادات IPMA (تقييم كفاءة القائد حسب التعقيد)
         </div>
-        <div dir="ltr" className="font-mono text-[11px] font-bold text-[#FFFFFF]">
-          IPMA 4-Level Certification: Level D ◄ C ◄ B ◄ A
+        <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+          <div className="rounded-lg bg-[#27272A] px-2 py-1.5 text-center"><strong className="text-[#38BDF8] font-mono">Level D:</strong> معرفي معتمد</div>
+          <div className="rounded-lg bg-[#27272A] px-2 py-1.5 text-center"><strong className="text-[#10B981] font-mono">Level C:</strong> مشاريع محدودة</div>
+          <div className="rounded-lg bg-[#27272A] px-2 py-1.5 text-center"><strong className="text-[#A855F7] font-mono">Level B:</strong> مشاريع معقدة</div>
+          <div className="rounded-lg bg-[#27272A] px-2 py-1.5 text-center"><strong className="text-[#F59E0B] font-mono">Level A:</strong> برامج استراتيجية</div>
         </div>
       </div>
     </div>
 
-    {/* DESKTOP (>=768px): 3-Column Converging SVG */}
-    <div className="hidden md:flex flex-1 items-center justify-center min-h-0 w-full max-w-full">
+    {/* DESKTOP (>=768px): 3-Column Converging SVG + 4-Level Certification Strip */}
+    <div className="hidden md:flex flex-1 flex-col items-center justify-center gap-2.5 min-h-0 w-full max-w-full">
       <svg
-        viewBox="0 0 540 245"
-        className="w-full max-w-full h-auto max-h-[250px] select-none"
+        viewBox="0 0 540 225"
+        className="w-full max-w-full h-auto max-h-[225px] select-none"
         role="img"
-        aria-label="مخطط كفاءات IPMA ICB الثلاثة"
+        aria-label="مخطط عين الكفاءة IPMA ICB4 الثلاثة"
       >
-        <line x1="445" y1="142" x2="270" y2="196" stroke="#38BDF8" strokeWidth="2.4" className="animate-svg-flow" />
-        <line x1="270" y1="142" x2="270" y2="188" stroke="#10B981" strokeWidth="2.4" className="animate-svg-flow" />
-        <line x1="95" y1="142" x2="270" y2="196" stroke="#A855F7" strokeWidth="2.4" className="animate-svg-flow" />
+        <line x1="445" y1="138" x2="270" y2="184" stroke="#38BDF8" strokeWidth="2.4" className="animate-svg-flow" />
+        <line x1="270" y1="138" x2="270" y2="178" stroke="#10B981" strokeWidth="2.4" className="animate-svg-flow" />
+        <line x1="95" y1="138" x2="270" y2="184" stroke="#A855F7" strokeWidth="2.4" className="animate-svg-flow" />
 
-        <rect x="366" y="14" width="158" height="128" rx="16" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
-        <circle cx="445" cy="44" r="18" fill="#27272A" stroke="#38BDF8" strokeWidth="2" />
-        <text x="445" y="49" textAnchor="middle" fill="#38BDF8" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+        <rect x="366" y="10" width="158" height="128" rx="16" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
+        <circle cx="445" cy="38" r="17" fill="#27272A" stroke="#38BDF8" strokeWidth="2" />
+        <text x="445" y="43" textAnchor="middle" fill="#38BDF8" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
           14
         </text>
-        <text x="445" y="80" textAnchor="middle" fill="#FFFFFF" fontSize="12.5" fontWeight="800">
-          الكفاءات التقنية
+        <text x="445" y="72" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontWeight="800">
+          التقنية / الممارسة
         </text>
-        <text x="445" y="100" textAnchor="middle" fill="#7DD3FC" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+        <text x="445" y="90" textAnchor="middle" fill="#7DD3FC" fontSize="10" fontFamily="IBM Plex Mono, monospace">
           Practice
         </text>
-        <text x="445" y="124" textAnchor="middle" fill="#D4D4D8" fontSize="10.5">
-          النطاق · الزمن · المخاطر
+        <text x="445" y="111" textAnchor="middle" fill="#D4D4D8" fontSize="9.8">
+          المتطلبات · الجدولة
+        </text>
+        <text x="445" y="126" textAnchor="middle" fill="#D4D4D8" fontSize="9.8">
+          الموارد · المخاطر
         </text>
 
-        <rect x="191" y="14" width="158" height="128" rx="16" fill="#18181B" stroke="#10B981" strokeWidth="2.2" />
-        <circle cx="270" cy="44" r="18" fill="#27272A" stroke="#10B981" strokeWidth="2" />
-        <text x="270" y="49" textAnchor="middle" fill="#10B981" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+        <rect x="191" y="10" width="158" height="128" rx="16" fill="#18181B" stroke="#10B981" strokeWidth="2.2" />
+        <circle cx="270" cy="38" r="17" fill="#27272A" stroke="#10B981" strokeWidth="2" />
+        <text x="270" y="43" textAnchor="middle" fill="#10B981" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
           10
         </text>
-        <text x="270" y="80" textAnchor="middle" fill="#FFFFFF" fontSize="12.5" fontWeight="800">
-          الكفاءات السلوكية
+        <text x="270" y="72" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontWeight="800">
+          السلوكية / الأفراد
         </text>
-        <text x="270" y="100" textAnchor="middle" fill="#6EE7B7" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+        <text x="270" y="90" textAnchor="middle" fill="#6EE7B7" fontSize="10" fontFamily="IBM Plex Mono, monospace">
           People
         </text>
-        <text x="270" y="124" textAnchor="middle" fill="#D4D4D8" fontSize="10.5">
-          القيادة · التواصل · التفاوض
+        <text x="270" y="111" textAnchor="middle" fill="#D4D4D8" fontSize="9.8">
+          القيادة · التفاوض
+        </text>
+        <text x="270" y="126" textAnchor="middle" fill="#D4D4D8" fontSize="9.8">
+          حل النزاعات · التواصل
         </text>
 
-        <rect x="16" y="14" width="158" height="128" rx="16" fill="#18181B" stroke="#A855F7" strokeWidth="2.2" />
-        <circle cx="95" cy="44" r="18" fill="#27272A" stroke="#A855F7" strokeWidth="2" />
-        <text x="95" y="49" textAnchor="middle" fill="#A855F7" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+        <rect x="16" y="10" width="158" height="128" rx="16" fill="#18181B" stroke="#A855F7" strokeWidth="2.2" />
+        <circle cx="95" cy="38" r="17" fill="#27272A" stroke="#A855F7" strokeWidth="2" />
+        <text x="95" y="43" textAnchor="middle" fill="#A855F7" fontSize="12" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
           5
         </text>
-        <text x="95" y="80" textAnchor="middle" fill="#FFFFFF" fontSize="12.5" fontWeight="800">
-          الكفاءات السياقية
+        <text x="95" y="72" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontWeight="800">
+          السياقية / المنظور
         </text>
-        <text x="95" y="100" textAnchor="middle" fill="#D8B4FE" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+        <text x="95" y="90" textAnchor="middle" fill="#D8B4FE" fontSize="10" fontFamily="IBM Plex Mono, monospace">
           Perspective
         </text>
-        <text x="95" y="124" textAnchor="middle" fill="#D4D4D8" fontSize="10.5">
+        <text x="95" y="111" textAnchor="middle" fill="#D4D4D8" fontSize="9.8">
           الاستراتيجية · الحوكمة
         </text>
-
-        <rect x="108" y="184" width="324" height="50" rx="14" fill="#18181B" stroke="#F59E0B" strokeWidth="2.4" />
-        <text x="270" y="206" textAnchor="middle" fill="#F59E0B" fontSize="12.5" fontWeight="800">
-          تقييم كفاءة "مدير المشروع" نفسه (ليس المشروع فقط)
+        <text x="95" y="126" textAnchor="middle" fill="#D4D4D8" fontSize="9.8">
+          الثقافة · الامتثال
         </text>
-        <text x="270" y="224" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
-          IPMA 4-Level Certification: Level D ◄ C ◄ B ◄ A
+
+        <rect x="108" y="176" width="324" height="42" rx="12" fill="#18181B" stroke="#F59E0B" strokeWidth="2.4" />
+        <text x="270" y="201" textAnchor="middle" fill="#F59E0B" fontSize="12.5" fontWeight="800">
+          عين الكفاءة: تقييم «مدير المشروع» وليس العمليات فقط
         </text>
       </svg>
+
+      <div className="w-full grid grid-cols-4 gap-2 text-center shrink-0">
+        {[
+          { lvl: 'IPMA D', label: 'معرفي معتمد', color: '#38BDF8' },
+          { lvl: 'IPMA C', label: 'مشاريع محدودة', color: '#10B981' },
+          { lvl: 'IPMA B', label: 'مشاريع معقدة', color: '#A855F7' },
+          { lvl: 'IPMA A', label: 'مدير استراتيجي', color: '#F59E0B' },
+        ].map((c) => (
+          <div
+            key={c.lvl}
+            className="rounded-lg bg-[#18181B] border px-2 py-1.5"
+            style={{ borderColor: `${c.color}66` }}
+          >
+            <div dir="ltr" className="font-mono text-xs font-black" style={{ color: c.color }}>
+              {c.lvl}
+            </div>
+            <div className="text-[10.5px] font-bold text-[#F4F4F5]">{c.label}</div>
+          </div>
+        ))}
+      </div>
     </div>
   </div>
 );
@@ -502,13 +532,12 @@ export const IsoEvolutionFlowDiagram: React.FC = () => (
     <div className="flex md:hidden flex-col gap-1 w-full max-w-full">
       <div className="rounded-xl bg-[#18181B] border border-[#38BDF8] p-3 space-y-2">
         <div className="flex items-center justify-between">
-          <span dir="ltr" className="font-mono text-xs font-black text-[#38BDF8]">ISO 21500 (2012 / 2021)</span>
+          <span dir="ltr" className="font-mono text-xs font-black text-[#38BDF8]">ISO 21500:2012 / 2021</span>
           <span className="text-[11px] font-bold text-[#FFFFFF]">العمليات والمظلة</span>
         </div>
         <div className="space-y-1 text-[12px] text-[#F4F4F5]">
-          <div className="rounded-lg bg-[#27272A] px-2.5 py-1.5">• توحيد المصطلحات الدولية</div>
-          <div className="rounded-lg bg-[#27272A] px-2.5 py-1.5">• سياق المحافظ والبرامج والمشاريع</div>
-          <div className="rounded-lg bg-[#27272A] px-2.5 py-1.5 text-[#7DD3FC]">• وثيقة مظلة شاملة (2021)</div>
+          <div className="rounded-lg bg-[#27272A] px-2.5 py-1.5">• 2012: تركيز على العمليات ومجموعات العمليات (39 عملية)</div>
+          <div className="rounded-lg bg-[#27272A] px-2.5 py-1.5">• 2021: وثيقة مظلة لسياق المشاريع والبرامج والمحافظ</div>
         </div>
       </div>
 
@@ -516,14 +545,14 @@ export const IsoEvolutionFlowDiagram: React.FC = () => (
 
       <div className="rounded-xl bg-[#18181B] border-2 border-[#F59E0B] p-3 space-y-2">
         <div className="flex items-center justify-between">
-          <span dir="ltr" className="font-mono text-xs font-black text-[#F59E0B]">ISO 21502 (2020)</span>
+          <span dir="ltr" className="font-mono text-xs font-black text-[#F59E0B]">ISO 21502:2020</span>
           <span className="text-[11px] font-bold text-[#FFFFFF]">الممارسات المتكاملة</span>
         </div>
         <div className="space-y-1 text-[12px] text-[#FFFFFF]">
-          <div className="rounded-lg bg-[#27272A] border border-[#F59E0B]/30 px-2.5 py-1.5">• 17 ممارسة إدارية مرنة ومتكاملة</div>
-          <div className="rounded-lg bg-[#27272A] border border-[#10B981]/30 px-2.5 py-1.5">• أدوار واضحة (الراعي والمدير)</div>
+          <div className="rounded-lg bg-[#27272A] border border-[#F59E0B]/30 px-2.5 py-1.5">• 17 ممارسة إدارية متكاملة وبوابات قرار</div>
+          <div className="rounded-lg bg-[#27272A] border border-[#10B981]/30 px-2.5 py-1.5">• الحوكمة، البيئة التنظيمية، ودور الراعي (Sponsor)</div>
           <div className="rounded-lg bg-[#27272A] border border-[#38BDF8]/30 px-2.5 py-1.5 text-[#6EE7B7] font-bold">
-            • التركيز على المنافع + Agile
+            • تكامل المناهج التنبؤية والمرنة والهجينة
           </div>
         </div>
       </div>
@@ -532,60 +561,67 @@ export const IsoEvolutionFlowDiagram: React.FC = () => (
     {/* DESKTOP (>=768px): Horizontal SVG */}
     <div className="hidden md:flex flex-1 items-center justify-center min-h-0 w-full max-w-full">
       <svg
-        viewBox="0 0 540 235"
-        className="w-full max-w-full h-auto max-h-[245px] select-none"
+        viewBox="0 0 540 220"
+        className="w-full max-w-full h-auto max-h-[220px] select-none"
         role="img"
-        aria-label="تطور ISO 21500 إلى ISO 21502"
+        aria-label="تطور ISO 21500:2012 إلى ISO 21502:2020"
       >
-        <rect x="316" y="24" width="206" height="186" rx="16" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
-        <text x="419" y="54" textAnchor="middle" fill="#38BDF8" fontSize="13.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-          ISO 21500 (2012 / 2021)
+        <rect x="316" y="16" width="206" height="186" rx="16" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
+        <text x="419" y="46" textAnchor="middle" fill="#38BDF8" fontSize="13" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          ISO 21500:2012 / 2021
         </text>
-        <text x="419" y="76" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
+        <text x="419" y="68" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
           العمليات والمظلة المفاهيمية
         </text>
-        <rect x="334" y="92" width="170" height="28" rx="7" fill="#27272A" />
-        <text x="419" y="110" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
+        <rect x="334" y="84" width="170" height="28" rx="7" fill="#27272A" />
+        <text x="419" y="102" textAnchor="middle" fill="#F4F4F5" fontSize="10.2">
+          5 مجموعات عمليات (نسخة 2012)
+        </text>
+        <rect x="334" y="120" width="170" height="28" rx="7" fill="#27272A" />
+        <text x="419" y="138" textAnchor="middle" fill="#F4F4F5" fontSize="10.2">
           توحيد المصطلحات الدولية
         </text>
-        <rect x="334" y="128" width="170" height="28" rx="7" fill="#27272A" />
-        <text x="419" y="146" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
-          سياق المحافظ والبرامج والمشاريع
-        </text>
-        <rect x="334" y="164" width="170" height="28" rx="7" fill="#27272A" />
-        <text x="419" y="182" textAnchor="middle" fill="#7DD3FC" fontSize="10.5">
-          وثيقة مظلة شاملة (2021)
+        <rect x="334" y="156" width="170" height="28" rx="7" fill="#27272A" />
+        <text x="419" y="174" textAnchor="middle" fill="#7DD3FC" fontSize="10.2">
+          مظلة البرامج والمحافظ (2021)
         </text>
 
-        <line x1="308" y1="117" x2="242" y2="117" stroke="#F59E0B" strokeWidth="3.5" className="animate-svg-flow" />
-        <polygon points="236,117 250,108 250,126" fill="#F59E0B" />
+        <line x1="308" y1="109" x2="242" y2="109" stroke="#F59E0B" strokeWidth="3.5" className="animate-svg-flow" />
+        <polygon points="236,109 250,100 250,118" fill="#F59E0B" />
         <circle r="5" fill="#F59E0B">
-          <animateMotion dur="1.7s" repeatCount="indefinite" path="M 308 117 L 238 117" />
+          <animateMotion dur="1.7s" repeatCount="indefinite" path="M 308 109 L 238 109" />
         </circle>
-        <text x="275" y="100" textAnchor="middle" fill="#F59E0B" fontSize="10.5" fontWeight="800">
+        <text x="275" y="92" textAnchor="middle" fill="#F59E0B" fontSize="10.5" fontWeight="800">
           نقلة 2020
         </text>
 
-        <rect x="18" y="24" width="214" height="186" rx="16" fill="#18181B" stroke="#F59E0B" strokeWidth="2.6" />
-        <text x="125" y="54" textAnchor="middle" fill="#F59E0B" fontSize="13.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
-          ISO 21502 (2020)
+        <rect x="18" y="16" width="214" height="186" rx="16" fill="#18181B" stroke="#F59E0B" strokeWidth="2.6" />
+        <text x="125" y="46" textAnchor="middle" fill="#F59E0B" fontSize="13.5" fontWeight="800" fontFamily="IBM Plex Mono, monospace">
+          ISO 21502:2020
         </text>
-        <text x="125" y="76" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
+        <text x="125" y="68" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
           الممارسات المتكاملة والحوكمة
         </text>
-        <rect x="34" y="92" width="182" height="28" rx="7" fill="#27272A" stroke="#F59E0B" strokeOpacity="0.4" />
-        <text x="125" y="110" textAnchor="middle" fill="#FFFFFF" fontSize="10.5">
-          17 ممارسة إدارية مرنة ومتكاملة
+        <rect x="34" y="84" width="182" height="28" rx="7" fill="#27272A" stroke="#F59E0B" strokeOpacity="0.4" />
+        <text x="125" y="102" textAnchor="middle" fill="#FFFFFF" fontSize="10.2">
+          17 ممارسة متكاملة وبوابات قرار
         </text>
-        <rect x="34" y="128" width="182" height="28" rx="7" fill="#27272A" stroke="#10B981" strokeOpacity="0.4" />
-        <text x="125" y="146" textAnchor="middle" fill="#FFFFFF" fontSize="10.5">
-          أدوار واضحة (الراعي والمدير)
+        <rect x="34" y="120" width="182" height="28" rx="7" fill="#27272A" stroke="#10B981" strokeOpacity="0.4" />
+        <text x="125" y="138" textAnchor="middle" fill="#FFFFFF" fontSize="10.2">
+          الحوكمة والبيئة ودور الراعي (Sponsor)
         </text>
-        <rect x="34" y="164" width="182" height="28" rx="7" fill="#27272A" stroke="#38BDF8" strokeOpacity="0.4" />
-        <text x="125" y="182" textAnchor="middle" fill="#6EE7B7" fontSize="10.5" fontWeight="700">
-          التركيز على المنافع + Agile
+        <rect x="34" y="156" width="182" height="28" rx="7" fill="#27272A" stroke="#38BDF8" strokeOpacity="0.4" />
+        <text x="125" y="174" textAnchor="middle" fill="#6EE7B7" fontSize="10.2" fontWeight="700">
+          توافق تام مع الهجين وAgile
         </text>
       </svg>
+    </div>
+
+    <div className="rounded-xl bg-[#18181B] border border-[#38BDF8]/40 px-3 py-2 text-xs text-[#F4F4F5] shrink-0">
+      <span className="font-black text-[#38BDF8]">تمييز مهم: </span>
+      مواصفات <bdi dir="ltr" className="font-mono font-bold text-[#F59E0B]">ISO 2150x</bdi> هي{' '}
+      <strong className="text-[#FFFFFF]">معايير إرشادية (Guidance)</strong> وليست للشهادة الإلزامية والتدقيق مثل{' '}
+      <bdi dir="ltr" className="font-mono font-bold text-[#A1A1AA]">ISO 9001</bdi>.
     </div>
   </div>
 );
@@ -718,10 +754,13 @@ export const ScrumAutoCycleDiagram: React.FC = () => (
       </svg>
     </div>
 
-    <div className="rounded-xl bg-[#18181B] border border-[#10B981]/40 px-3 py-2 text-xs text-[#F4F4F5] shrink-0">
-      <span className="font-black text-[#10B981]">مثال واقعي: </span>
-      توظّف <bdi dir="ltr" className="font-mono font-bold text-[#FFFFFF]">Spotify</bdi> و
-      <bdi dir="ltr" className="font-mono font-bold text-[#FFFFFF]">Microsoft</bdi> هذه الدورة لإطلاق ميزات مستمرة كل أسبوعين.
+    <div className="rounded-xl bg-[#18181B] border border-[#10B981]/40 px-3 py-2 text-xs text-[#F4F4F5] shrink-0 space-y-1">
+      <div>
+        <span className="font-black text-[#10B981]">الإدارة الهجينة (Hybrid PM): </span>
+        حوكمة وميزانية شلالية + تنفيذ <bdi dir="ltr" className="font-mono font-bold text-[#38BDF8]">Scrum</bdi> للتطوير المتغير (مثل{' '}
+        <bdi dir="ltr" className="font-mono font-bold text-[#FFFFFF]">Spotify</bdi> و
+        <bdi dir="ltr" className="font-mono font-bold text-[#FFFFFF]">Microsoft</bdi>).
+      </div>
     </div>
   </div>
 );
@@ -1052,16 +1091,16 @@ export const SiemensHybridDualDiagram: React.FC = () => (
  */
 export const StandardsHistoryTimelineDiagram: React.FC = () => {
   const milestones = [
-    { era: 'الستينيات', title: 'أدوات الجدولة', badge: 'PERT / CPM', desc: 'أساليب هندسية تقليدية', color: '#38BDF8' },
-    { era: '1965 – 1969', title: 'التأسيس المؤسسي', badge: 'IPMA · PMI', desc: 'ميلاد الهيئات المهنية العالمية', color: '#10B981' },
-    { era: 'الثمانينيات والتسعينيات', title: 'تقنين المنهجيات', badge: 'PMBOK · PRINCE2', desc: 'صدور الأدلة وبوابات القرار القياسية', color: '#A855F7' },
-    { era: '2012 – 2020', title: 'التوحيد والقيمة', badge: 'ISO 21500/21502', desc: 'التحول نحو القيمة والأطر المرنة', color: '#F59E0B' },
+    { era: 'الستينيات', title: 'أدوات الجدولة', badge: 'PERT / CPM', desc: 'الأثر: ضبط المسار الحرج وتقليص زمن المشاريع الهندسية', color: '#38BDF8' },
+    { era: '1965 – 1969', title: 'التأسيس المؤسسي', badge: 'IPMA · PMI', desc: 'الأثر: مهننة إدارة المشاريع وبناء شهادات دولية', color: '#10B981' },
+    { era: 'الثمانينيات والتسعينيات', title: 'تقنين المنهجيات', badge: 'PMBOK · PRINCE2', desc: 'الأثر: توحيد العمليات والجدوى وبوابات القرار', color: '#A855F7' },
+    { era: '2012 – 2020', title: 'التوحيد والقيمة', badge: 'ISO 21500/21502', desc: 'الأثر: الممارسات المتكاملة والحوكمة والأطر المرنة', color: '#F59E0B' },
   ];
 
   const impacts = [
-    { title: '1. حوكمة واضحة', desc: 'ضبط الصلاحيات والمساءلة وشفافية القرار', color: '#38BDF8' },
-    { title: '2. كفاءة مالية وزمنية', desc: 'تقليل تجاوز التكاليف والحد من مخاطر الفشل', color: '#10B981' },
-    { title: '3. لغة عمل عالمية', desc: 'مصطلحات وتقارير موحدة عبر الفرق والقطاعات', color: '#F59E0B' },
+    { title: '1. فصل الصلاحيات والمساءلة', desc: 'تحديد واضح بين الراعي (Sponsor) ومدير المشروع', color: '#38BDF8' },
+    { title: '2. الشفافية والرقابة المرحلية', desc: 'تقارير قياسية تقلص تجاوز التكاليف ومخاطر الفشل', color: '#10B981' },
+    { title: '3. المواءمة الاستراتيجية واللغة الموحدة', desc: 'ربط المشروع بأهداف المؤسسة عبر لغة عمل عالمية', color: '#F59E0B' },
   ];
 
   return (
@@ -1207,36 +1246,36 @@ export const StandardsHistoryTimelineDiagram: React.FC = () => {
           </circle>
 
           <rect x="378" y="180" width="170" height="76" rx="13" fill="#18181B" stroke="#38BDF8" strokeWidth="2.2" />
-          <text x="463" y="207" textAnchor="middle" fill="#38BDF8" fontSize="12.5" fontWeight="800">
-            1. حوكمة واضحة
+          <text x="463" y="207" textAnchor="middle" fill="#38BDF8" fontSize="11.5" fontWeight="800">
+            1. فصل الصلاحيات والمساءلة
           </text>
-          <text x="463" y="229" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
-            ضبط الصلاحيات والمساءلة
+          <text x="463" y="229" textAnchor="middle" fill="#F4F4F5" fontSize="10">
+            الراعي (Sponsor) vs المدير
           </text>
           <text x="463" y="246" textAnchor="middle" fill="#7DD3FC" fontSize="9.5">
-            وشفافية القرار المؤسسي
+            وقرارات واضحة ومساءلة
           </text>
 
           <rect x="195" y="180" width="170" height="76" rx="13" fill="#18181B" stroke="#10B981" strokeWidth="2.2" />
-          <text x="280" y="207" textAnchor="middle" fill="#10B981" fontSize="12.5" fontWeight="800">
-            2. كفاءة مالية وزمنية
+          <text x="280" y="207" textAnchor="middle" fill="#10B981" fontSize="11.5" fontWeight="800">
+            2. الشفافية والكفاءة المالية
           </text>
-          <text x="280" y="229" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
-            تقليل تجاوز التكاليف
+          <text x="280" y="229" textAnchor="middle" fill="#F4F4F5" fontSize="10">
+            تقارير شفافة ورقابة مرحلية
           </text>
           <text x="280" y="246" textAnchor="middle" fill="#6EE7B7" fontSize="9.5">
-            والحد من مخاطر الفشل
+            تقليل تجاوز التكاليف والفشل
           </text>
 
           <rect x="12" y="180" width="170" height="76" rx="13" fill="#18181B" stroke="#F59E0B" strokeWidth="2.2" />
-          <text x="97" y="207" textAnchor="middle" fill="#F59E0B" fontSize="12.5" fontWeight="800">
-            3. لغة عمل عالمية
+          <text x="97" y="207" textAnchor="middle" fill="#F59E0B" fontSize="11.5" fontWeight="800">
+            3. المواءمة واللغة العالمية
           </text>
-          <text x="97" y="229" textAnchor="middle" fill="#F4F4F5" fontSize="10.5">
-            مصطلحات وتقارير موحدة
+          <text x="97" y="229" textAnchor="middle" fill="#F4F4F5" fontSize="10">
+            ربط المشروع بالاستراتيجية
           </text>
           <text x="97" y="246" textAnchor="middle" fill="#FCD34D" fontSize="9.5">
-            عبر الفرق والقطاعات
+            ومصطلحات موحدة عالمياً
           </text>
         </svg>
       </div>
@@ -1261,13 +1300,19 @@ export const MethodologyComparisonAndDecisionDiagram: React.FC = () => {
       criterion: 'درجة المرونة',
       pmbok: 'عالية عبر التكييف (Tailoring)',
       prince2: 'مضبوطة ببوابات ومراحل محددة',
-      ipma: 'مرنة ومرتبطة بنضج المدير',
+      ipma: 'مرنة وتُقاس بنضج المدير وخبرته',
     },
     {
-      criterion: 'البيئة الأنسب',
-      pmbok: 'مشاريع معقدة متعددة التخصصات',
-      prince2: 'مؤسسات حكومية وعالية الرقابة',
-      ipma: 'برامج تأهيل وتصنيف القادة',
+      criterion: 'آلية الحوكمة',
+      pmbok: 'إشراف وتكامل أصحاب المصلحة',
+      prince2: 'مجلس المشروع + الإدارة بالاستثناء',
+      ipma: 'الكفاءات السياقية ومواءمة الاستراتيجية',
+    },
+    {
+      criterion: 'البيئة والقطاع الأنسب',
+      pmbok: 'مشاريع معقدة ومتعددة التخصصات',
+      prince2: 'جهات حكومية وتعاقدية عالية الرقابة',
+      ipma: 'برامج تأهيل وتصنيف قادة المشاريع',
     },
   ];
 
@@ -1413,24 +1458,24 @@ export const MethodologyComparisonAndDecisionDiagram: React.FC = () => {
 export const ChallengesVsAiOutlookDiagram: React.FC = () => {
   const pairs = [
     {
-      challengeTitle: 'مقاومة التغيير الثقافي',
-      challengeDesc: 'تمسك الفرق بالأساليب التقليدية وصعوبة تبني ثقافة قياسية جديدة داخل المؤسسات.',
-      horizonTitle: 'التنبؤ بالمخاطر والجدولة بالذكاء الاصطناعي',
-      horizonDesc: 'توظيف الذكاء الاصطناعي في التنبؤ المبكر بالمخاطر وأتمتة الجدولة ودعم القرار.',
+      challengeTitle: 'مقاومة التغيير والبيروقراطية',
+      challengeDesc: 'تمسك الفرق بالأساليب التقليدية وتحوّل القوالب المعيارية إلى عبء ورقي دون تكييف.',
+      horizonTitle: 'التنبؤ بالمخاطر والجدولة وتخصيص الموارد بـ AI',
+      horizonDesc: 'تنبؤ مبكر بتأخر الجداول وتجاوز التكاليف وأتمتة التقارير لدعم قرار مدير المشروع.',
       color: '#38BDF8',
     },
     {
-      challengeTitle: 'البيروقراطية عند التطبيق الحرفي',
-      challengeDesc: 'تحول النماذج والوثائق المعيارية إلى عبء إجرائي يبطئ الإنجاز عند نسخها دون تكييف.',
-      horizonTitle: 'تصاعد النماذج الهجينة (Hybrid PM)',
-      horizonDesc: 'الدمج الذكي بين انضباط الحوكمة القياسية ومرونة الأطر الرشيقة في التنفيذ.',
+      challengeTitle: 'جودة البيانات والأمن السيبراني',
+      challengeDesc: 'تشتت بيانات المشاريع ومخاطر الخصوصية والاختراق عند ربط أنظمة التخطيط بأدوات AI.',
+      horizonTitle: 'تصاعد النماذج الهجينة المنضبطة (Hybrid PM)',
+      horizonDesc: 'دمج حوكمة ISO 21502 وضوابط البيانات مع سرعة الأطر المرنة لضمان الأمان والمرونة.',
       color: '#10B981',
     },
     {
-      challengeTitle: 'فجوة المهارات الرقمية',
-      challengeDesc: 'نقص الكفاءات القادرة على تشغيل أدوات التحليل والبيانات ضمن بيئة المشاريع الحديثة.',
-      horizonTitle: 'الاستدامة وتقديم القيمة المستمرة',
-      horizonDesc: 'التركيز على الأثر الاقتصادي والبيئي المستدام وتعظيم القيمة الفعلية للمستفيدين.',
+      challengeTitle: 'فجوة المهارات الرقمية والقيادية',
+      challengeDesc: 'نقص الكفاءات القادرة على الجمع بين تحليل البيانات والذكاء العاطفي وإدارة الفرق.',
+      horizonTitle: 'القيادة البشرية والاستدامة والقيمة المستمرة',
+      horizonDesc: 'تحرير المدير للقيادة والتفاوض مع تركيز المعايير على الأثر المستدام والقيمة للعميل.',
       color: '#F59E0B',
     },
   ];
@@ -1540,50 +1585,56 @@ export const ChallengesVsAiOutlookDiagram: React.FC = () => {
 };
 
 /**
- * SLIDE 16: Conclusion — 3 Open Practical Recommendations Panel
+ * SLIDE 16: Conclusion — 4 Open Practical Recommendations + Strategic Closing Synthesis
  */
 export const ConclusionRecommendationsPanel: React.FC = () => {
   const recs = [
     {
       num: '01',
       title: 'التكييف الواعي (Tailoring) لا النسخ الحرفي',
-      desc: 'اختيار الأدوات والوثائق على قدر حجم المشروع ومخاطرته لمنع البيروقراطية الثقيلة.',
+      desc: 'مواءمة الأدوات والوثائق مع حجم المشروع ودرجة مخاطرته لتفادي البيروقراطية الثقيلة.',
       color: '#38BDF8',
     },
     {
       num: '02',
-      title: 'الاستثمار في كفاءات القائد (IPMA ICB)',
-      desc: 'تأهيل وتصنيف مديري المشاريع سلوكياً وسياقياً وليس بالاقتصار على الأدوات الفنية فقط.',
+      title: 'تأهيل وتصنيف القادة وفق IPMA ICB4',
+      desc: 'الاستثمار في الكفاءات السلوكية والسياقية لمديري المشاريع جنباً إلى جنب مع المهارات الفنية.',
       color: '#10B981',
     },
     {
       num: '03',
-      title: 'اعتماد النموذج الهجين (ISO + Scrum)',
-      desc: 'الجمع بين حوكمة ISO 21502 وبوابات القرار مع مرونة فرق Scrum في المشاريع الرقمية.',
+      title: 'اعتماد النموذج الهجين (ISO 21502 + Scrum)',
+      desc: 'الجمع بين حوكمة ISO وبوابات المراحل مع فرق تنفيذ رشيقة في مشاريع التحول الرقمي.',
       color: '#F59E0B',
+    },
+    {
+      num: '04',
+      title: 'توظيف الذكاء الاصطناعي بضوابط البيانات والأمن',
+      desc: 'استثمار التنبؤ الذكي والأتمتة مع ضمان جودة البيانات والأمن السيبراني والقرار القيادي البشري.',
+      color: '#A855F7',
     },
   ];
 
   return (
     <div
       dir="rtl"
-      className="w-full max-w-full h-auto lg:h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-3.5 sm:p-5 flex flex-col justify-between gap-3 shadow-lg slide-visual-reveal"
+      className="w-full max-w-full h-auto lg:h-full rounded-2xl bg-[#27272A] border border-[#3F3F46] p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 shadow-lg slide-visual-reveal"
     >
-      <div className="flex flex-wrap items-center justify-between border-b border-[#3F3F46] pb-2.5 shrink-0 gap-2">
+      <div className="flex flex-wrap items-center justify-between border-b border-[#3F3F46] pb-2 shrink-0 gap-2">
         <span className="text-xs sm:text-sm font-black text-[#FFFFFF] flex items-center gap-2">
           <Award className="w-4 h-4 text-[#F59E0B]" />
-          3 توصيات عملية للمؤسسات والمديرين
+          4 توصيات عملية قابلة للتطبيق للمؤسسات والمديرين
         </span>
         <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#18181B] border border-[#10B981]/40 text-[#10B981]">
           خارطة تطبيقية
         </span>
       </div>
 
-      <div className="flex-1 flex flex-col justify-center gap-2.5">
+      <div className="flex-1 flex flex-col justify-center gap-2">
         {recs.map((rec, idx) => (
           <div
             key={rec.num}
-            className={`rounded-xl bg-[#18181B] border border-[#3F3F46] p-3.5 flex items-start gap-3 slide-stagger-${
+            className={`rounded-xl bg-[#18181B] border border-[#3F3F46] p-2.5 sm:p-3 flex items-start gap-2.5 slide-stagger-${
               idx + 1
             }`}
           >
@@ -1594,16 +1645,19 @@ export const ConclusionRecommendationsPanel: React.FC = () => {
               {rec.num}
             </span>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black text-[#FFFFFF] mb-0.5">{rec.title}</div>
-              <p className="text-xs text-[#D4D4D8] leading-relaxed">{rec.desc}</p>
+              <div className="text-xs sm:text-[13px] font-black text-[#FFFFFF] mb-0.5">{rec.title}</div>
+              <p className="text-[11.5px] sm:text-xs text-[#D4D4D8] leading-snug">{rec.desc}</p>
             </div>
           </div>
         ))}
       </div>
 
-      <div className="rounded-xl bg-[#18181B] border border-[#10B981]/40 px-3 py-2 text-xs text-[#F4F4F5] flex items-center gap-2 shrink-0">
-        <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
-        <span>المعيار الدولي الناجح هو أداة تمكين وتسريع للقيمة وليس قيداً ورقياً.</span>
+      <div className="rounded-xl bg-[#18181B] border border-[#10B981]/50 px-3 py-2 text-[11.5px] sm:text-xs text-[#F4F4F5] flex items-start gap-2 shrink-0">
+        <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
+        <span className="leading-snug">
+          <strong className="text-[#10B981]">ختاماً: </strong>
+          تظل المعايير الدولية المكيّفة بوعي هي الجسر الذي يربط بين الحوكمة المحكمة والقيادة المؤهلة لتحقيق النجاح الاستراتيجي المستدام.
+        </span>
       </div>
     </div>
   );

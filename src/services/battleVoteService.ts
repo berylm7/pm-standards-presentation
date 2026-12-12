@@ -21,7 +21,7 @@ import { getBattleDatabase, isFirebaseConfigured } from './firebaseClient';
 export type BattlePhase = 'lobby' | 'voting' | 'result' | 'finished';
 
 export const PRESENTER_PIN = '5273';
-export const TOTAL_WAVES = BATTLE_QUESTIONS.length; // 8
+export const TOTAL_WAVES = BATTLE_QUESTIONS.length; // 10
 export const KNIGHT_MAX_HP = 100;
 export const BOOK_MAX_HP = 100;
 export const MIN_PLAYER_NAME_LENGTH = 2;
@@ -432,9 +432,9 @@ export function didKnightWinTally(
 }
 
 /**
- * Pure deterministic leaderboard calculator for 40+ concurrent players across all 8 waves:
+ * Pure deterministic leaderboard calculator for 40+ concurrent players across all 10 waves:
  * - `correctCount`: number of waves answered correctly (verified against BATTLE_QUESTIONS)
- * - `wrongCount`: strictly `TOTAL_WAVES - correctCount` (so correct + wrong === 8 always)
+ * - `wrongCount`: strictly `TOTAL_WAVES - correctCount` (so correct + wrong === 10 always)
  * - Tie-breaker: lowest `totalResponseMs` across correct answers (fastest fair speed wins),
  *   then earliest `joinedAt`.
  */
@@ -791,7 +791,7 @@ export function subscribeWaveVotes(
 }
 
 /**
- * Real-time listener for all 8 waves' votes in the session (used ONLY in `finished` phase
+ * Real-time listener for all 10 waves' votes in the session (used ONLY in `finished` phase
  * to compute the exact final leaderboard across all 40+ players).
  */
 export function subscribeAllSessionVotes(

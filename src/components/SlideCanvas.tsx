@@ -228,7 +228,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                   <div className="text-[10px] text-[#F4F4F5]">Digital Ind.</div>
                 </div>
                 <div className="bg-[#27272A] border border-[#3F3F46] rounded-lg p-2 text-center">
-                  <div className="text-sm font-black font-mono text-[#F59E0B]">8 موجات</div>
+                  <div className="text-sm font-black font-mono text-[#F59E0B]">10 موجات</div>
                   <div className="text-[10px] text-[#F4F4F5]">معركة المعايير</div>
                 </div>
               </div>
@@ -327,9 +327,9 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
 
       {/* MAIN SPLIT SCREEN (RTL): Right = Crisp Open Bullets (5 cols) | Left = Dedicated Visual Diagram (7 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 lg:my-auto py-1 lg:py-2.5 flex-1 min-h-0 items-stretch w-full max-w-full">
-        {/* RIGHT PANEL (5 cols): Open Staggered Spoken Talking Points (Zero Click-to-Expand!) */}
-        <div className="lg:col-span-5 flex flex-col justify-between gap-2.5 min-h-0 min-w-0">
-          <div className="flex flex-col gap-2.5 my-auto">
+        {/* RIGHT PANEL (5 cols): Open Staggered Academic Talking Points (Zero Click-to-Expand!) */}
+        <div className="lg:col-span-5 flex flex-col justify-between gap-2.5 min-h-0 min-w-0 lg:overflow-y-auto lg:pl-1">
+          <div className="flex flex-col gap-2 my-auto">
             {conciseBullets.map((item, idx) => {
               const accentColor = ACCENT_COLORS[idx % ACCENT_COLORS.length];
               const stagger = STAGGER_CLASSES[idx % STAGGER_CLASSES.length];
@@ -356,7 +356,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                       >
                         0{idx + 1}
                       </span>
-                      <h2 className="text-sm sm:text-base font-black text-[#FFFFFF] leading-snug break-words min-w-0">
+                      <h2 className="text-sm sm:text-[15px] font-black text-[#FFFFFF] leading-snug break-words min-w-0">
                         <BidiText text={item.title} />
                       </h2>
                     </div>
@@ -364,7 +364,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                     {item.metricBadge && (
                       <span
                         dir="ltr"
-                        className="text-[11px] font-mono font-black bg-[#18181B] px-2 py-0.5 rounded-md border shrink-0"
+                        className="text-[10.5px] font-mono font-black bg-[#18181B] px-2 py-0.5 rounded-md border shrink-0"
                         style={{
                           color: accentColor,
                           borderColor: `${accentColor}66`,
@@ -375,9 +375,28 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                     )}
                   </div>
 
-                  <p className="text-xs sm:text-sm text-[#F4F4F5] leading-relaxed pr-8 font-normal break-words">
+                  <p className="text-xs sm:text-[13px] text-[#F4F4F5] leading-relaxed pr-2.5 sm:pr-8 font-normal break-words">
                     <BidiText text={item.microExplanation} />
                   </p>
+
+                  {item.expandedDetails.length > 0 && (
+                    <ul className="space-y-1 pr-2.5 sm:pr-8 pt-0.5 border-t border-[#3F3F46]/60">
+                      {item.expandedDetails.map((detail, dIdx) => (
+                        <li
+                          key={dIdx}
+                          className="flex items-start gap-1.5 text-[11.5px] sm:text-[12.5px] text-[#D4D4D8] leading-relaxed break-words"
+                        >
+                          <span
+                            className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
+                            style={{ backgroundColor: accentColor }}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <BidiText text={detail} />
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               );
             })}
@@ -393,7 +412,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                 <span className="text-[11px] font-black text-[#10B981] block">
                   الخلاصة السريعة:
                 </span>
-                <p className="text-xs sm:text-sm font-bold text-[#FFFFFF] leading-snug break-words">
+                <p className="text-xs sm:text-[13px] font-bold text-[#FFFFFF] leading-snug break-words">
                   <BidiText text={slide.keyTakeaway} />
                 </p>
               </div>
@@ -402,7 +421,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
         </div>
 
         {/* LEFT PANEL (7 cols): Single Clear Auto-Animated Visual Diagram / Open Comparison Table */}
-        <div className="lg:col-span-7 flex flex-col w-full max-w-full min-h-0 lg:h-full min-w-0 pb-4 lg:pb-0">
+        <div className="lg:col-span-7 flex flex-col w-full max-w-full min-h-0 lg:h-full min-w-0 pb-4 lg:pb-0 lg:overflow-y-auto">
           {renderLeftVisualContent()}
         </div>
       </div>

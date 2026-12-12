@@ -708,11 +708,11 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
 
   const combatBannerText = activeResolution
     ? activeResolution.finalOutcome === 'draw'
-      ? `⚖️ تصادم نهائي متكافئ! (4 فوز لـ CJ مقابل 4 لـ Big Smoke) — تساوي الصحة 20 HP مقابل 20 HP!`
+      ? `⚖️ تصادم نهائي متكافئ! (${battle.knightWins} فوز لـ CJ مقابل ${battle.bookWins} لـ Big Smoke) — تساوي الصحة 20 HP مقابل 20 HP!`
       : activeResolution.finalOutcome === 'knight-win'
-      ? `⚡ الضربة القاضية! CJ يُنهي كامل صحة Big Smoke (-${activeResolution.bookDamageTaken} HP) بحصيلة ${battle.knightWins} من 8!`
+      ? `⚡ الضربة القاضية! CJ يُنهي كامل صحة Big Smoke (-${activeResolution.bookDamageTaken} HP) بحصيلة ${battle.knightWins} من ${TOTAL_WAVES}!`
       : activeResolution.finalOutcome === 'book-win'
-      ? `💥 الضربة القاضية! Big Smoke يُسقط CJ بالمضرب (-${activeResolution.knightDamageTaken} HP) بحصيلة ${battle.bookWins} من 8!`
+      ? `💥 الضربة القاضية! Big Smoke يُسقط CJ بالمضرب (-${activeResolution.knightDamageTaken} HP) بحصيلة ${battle.bookWins} من ${TOTAL_WAVES}!`
       : activeResolution.struckTarget === 'book'
       ? `🥊 هجوم CJ! (${activeResolution.correctPercentage}% صواب من ${activeResolution.totalVotes} صوت) ← Big Smoke -${activeResolution.bookDamageTaken} HP`
       : `🏏 ضربة Big Smoke بالمضرب! (${activeResolution.correctPercentage}% صواب من ${activeResolution.totalVotes} صوت) ← CJ -${activeResolution.knightDamageTaken} HP`
@@ -720,10 +720,10 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     ? lockedChoice
       ? `تم تسجيل إجابتك (${lockedChoice}) — عدد المصوتين الآن: ${liveVotes.totalVotes}`
       : isFinalWave
-      ? 'السؤال الثامن الحاسم مفتوح الآن! ساعد CJ قبل حسم المُقدّم.'
+      ? 'السؤال العاشر الحاسم مفتوح الآن! ساعد CJ قبل حسم المُقدّم.'
       : `التصويت مفتوح الآن — اختر إجابتك (المصوتون حتى الآن: ${liveVotes.totalVotes})`
     : battle.phase === 'finished'
-    ? 'انتهت جميع الأسئلة الثمانية — لوحة الترتيب النهائية ثابتة حتى إعادة التعيين من المُقدّم.'
+    ? 'انتهت جميع الأسئلة العشرة — لوحة الترتيب النهائية ثابتة حتى إعادة التعيين من المُقدّم.'
     : 'ساحة معركة المعايير — CJ (بطل المعايير) ضد Big Smoke (زعيم الفوضى)';
 
   const avgAccuracy =
@@ -1252,7 +1252,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                     style={{ fontSize: 'clamp(11.5px, 2.8vw, 15px)' }}
                   >
                     <span className="text-[#38BDF8] font-mono ml-1">
-                      {isFinalWave ? 'س8 (الحاسمة):' : `س${currentQuestion.id}:`}
+                      {isFinalWave ? `س${TOTAL_WAVES} (الحاسمة):` : `س${currentQuestion.id}:`}
                     </span>
                     <BidiText text={currentQuestion.question} />
                   </h2>

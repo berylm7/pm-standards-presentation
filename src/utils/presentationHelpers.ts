@@ -51,10 +51,10 @@ export interface SpeakerNotesData {
 }
 
 /**
- * Pure deterministic Battle of Standards wave damage calculation for Waves 1..7.
- * Rule: Starting HP is 100 for both Knight and Book.
- * During Waves 1..7, damage scales deterministically between 10 and 15 points
- * based on voting share, with tie or wrong majority favoring the Book.
+ * Pure deterministic Battle of Standards wave damage calculation for Waves 1..9.
+ * Rule: Starting HP is 100 for both CJ (Knight) and Big Smoke (Book).
+ * During Waves 1..9, damage scales deterministically between 8 and 11 points
+ * based on voting share, with tie or wrong majority favoring Big Smoke.
  */
 export function calculateBattleOutcome(
   correctPercentage: number,
@@ -65,12 +65,12 @@ export function calculateBattleOutcome(
   const knightWon = typeof forceKnightWin === 'boolean' ? forceKnightWin : clamped > 50;
 
   if (knightWon) {
-    // Map winning share smoothly onto exact integer range [10..15]
+    // Map winning share smoothly onto exact integer range [8..11]
     const scaledShare = Math.max(50, clamped);
-    const damage = Math.round(10 + ((scaledShare - 50) / 50) * 5);
+    const damage = Math.round(8 + ((scaledShare - 50) / 50) * 3);
     return {
       attacker: 'knight',
-      damage: Math.max(10, Math.min(15, damage)),
+      damage: Math.max(8, Math.min(11, damage)),
       correctPercentage: clamped,
       wrongPercentage,
       isCritical: clamped >= 85,
@@ -78,10 +78,10 @@ export function calculateBattleOutcome(
   }
 
   const scaledWrong = Math.max(50, wrongPercentage);
-  const damage = Math.round(10 + ((scaledWrong - 50) / 50) * 5);
+  const damage = Math.round(8 + ((scaledWrong - 50) / 50) * 3);
   return {
     attacker: 'book',
-    damage: Math.max(10, Math.min(15, damage)),
+    damage: Math.max(8, Math.min(11, damage)),
     correctPercentage: clamped,
     wrongPercentage,
     isCritical: wrongPercentage >= 85,
@@ -89,12 +89,12 @@ export function calculateBattleOutcome(
 }
 
 /**
- * Resolves a wave's HP & cumulative win counters strictly enforcing all 8 waves:
- * - Waves 1..7: 10..15 HP damage with strict 15 HP minimum floor (no early KO).
- * - Wave 8 (Final): First adds Wave 8's win to knightWins or bookWins (sum === 8), then:
- *   * knightWins > 4 (5+): Knight deals remaining bookHp -> bookHp = 0 (Knight Win).
- *   * knightWins < 4 (<=3): Book deals remaining knightHp -> knightHp = 0 (Book Win).
- *   * knightWins === 4 (4 vs 4): Mutual final clash -> equal 20 HP vs 20 HP (Draw).
+ * Resolves a wave's HP & cumulative win counters strictly enforcing all 10 waves:
+ * - Waves 1..9: 8..11 HP damage with strict 15 HP minimum floor (no early KO).
+ * - Wave 10 (Final): First adds Wave 10's win to knightWins or bookWins (sum === 10), then:
+ *   * knightWins > 5 (6+): CJ deals remaining bookHp -> bookHp = 0 (CJ Win).
+ *   * knightWins < 5 (<=4): Big Smoke deals remaining knightHp -> knightHp = 0 (Big Smoke Win).
+ *   * knightWins === 5 (5 vs 5): Mutual final clash -> equal 20 HP vs 20 HP (Draw).
  */
 export function resolveWaveBattleState(params: {
   knightHp: number;
@@ -112,7 +112,7 @@ export function resolveWaveBattleState(params: {
   const nextBookWins = params.bookWins + (waveWonByKnight ? 0 : 1);
 
   if (!params.isFinalWave) {
-    // Waves 1..7: 10..15 HP damage, strict 15 HP floor
+    // Waves 1..9: 8..11 HP damage, strict 15 HP floor
     if (waveWonByKnight) {
       const nextBookHp = Math.max(15, params.bookHp - outcome.damage);
       const bookDamageTaken = Math.max(0, params.bookHp - nextBookHp);
@@ -150,8 +150,8 @@ export function resolveWaveBattleState(params: {
     };
   }
 
-  // Wave 8 (Final Wave): Decide strictly by total knightWins out of 8
-  if (nextKnightWins > 4) {
+  // Wave 10 (Final Wave): Decide strictly by total knightWins out of 10
+  if (nextKnightWins > 5) {
     const finishingDmg = params.bookHp;
     return {
       outcome,
@@ -169,7 +169,7 @@ export function resolveWaveBattleState(params: {
     };
   }
 
-  if (nextKnightWins < 4) {
+  if (nextKnightWins < 5) {
     const finishingDmg = params.knightHp;
     return {
       outcome,
@@ -187,7 +187,7 @@ export function resolveWaveBattleState(params: {
     };
   }
 
-  // 4 vs 4 Draw: mutual clash leaving both at 20 HP vs 20 HP
+  // 5 vs 5 Draw: mutual clash leaving both at 20 HP vs 20 HP
   const equalHp = 20;
   const knightDamageTaken = Math.max(0, params.knightHp - equalHp);
   const bookDamageTaken = Math.max(0, params.bookHp - equalHp);
@@ -294,7 +294,7 @@ export function deriveConciseBullets(slide: SlideData): SubheadingCardItem[] {
     slide.cards.slice(0, 4).forEach((card, idx) => {
       const cleanTitle = card.title.replace(/^\d+[.)\s-]*/, '').trim();
       const firstPoint = card.points[0] || card.subtitle || '';
-      const microExp = craftCompleteMicroExplanation(firstPoint, 19);
+      const microExp = craftCompleteMicroExplanation(firstPoint, 30);
       const rawBadge = card.tag || card.subtitle;
       const badgeIsRedundant =
         !rawBadge ||
@@ -304,8 +304,6 @@ export function deriveConciseBullets(slide: SlideData): SubheadingCardItem[] {
       const expandedDetails =
         card.points.length > 1
           ? card.points.slice(1)
-          : firstPoint.length > microExp.length + 10
-          ? [firstPoint]
           : [];
 
       items.push({
