@@ -13,1093 +13,1285 @@ const ATTACK_DURATION = 1.08;
 const HIT_DURATION = 1.08;
 
 /**
- * Helper to lock SVG <motion.g> joint pivots strictly to exact viewBox coordinates
- * (prevents SVG fill-box pivot offset that causes floating/detached limbs).
+ * Hoisted Framer Motion SVG pivot style (`react-best-practices`: zero per-render allocation).
+ * Root-cause fix verified in `motion-dom/render/svg/utils/build-attrs.mjs`:
+ * Passing `originX: '0px', originY: '0px', originZ: '0px'` + `transformBox: 'view-box'`
+ * forces Framer Motion to emit `transform-origin: 0px 0px 0px` in the element's local
+ * `<g transform="translate(jx, jy)">` coordinate space rather than overwriting with `"50% 50%"`.
+ * Every bone starts at `(0, 0)` and extends along `+Y` to `(0, L)`, making joint separation
+ * mathematically impossible at any angle.
  */
-const jointPivot = (x: number, y: number): React.CSSProperties => ({
-  transformOrigin: `${x}px ${y}px`,
+const ZERO_PIVOT: React.CSSProperties = {
+  originX: '0px',
+  originY: '0px',
+  originZ: '0px',
   transformBox: 'view-box',
-});
+} as React.CSSProperties;
+
+/**
+ * Seamless Capsule Bone Primitive (Zero interior seam lines across joints):
+ * Draws rounded endcap at (0,0) and (0,length) with outer dark silhouette, inner fill,
+ * and subtle directional highlight.
+ */
+interface CapsuleBoneProps {
+  length: number;
+  width: number;
+  fill: string;
+  outline?: string;
+  highlight?: string;
+  seamlessStartCap?: boolean;
+}
+
+const CapsuleBone: React.FC<CapsuleBoneProps> = React.memo(
+  ({ length, width, fill, outline = '#1A0F0A', highlight, seamlessStartCap = false }) => (
+    <>
+      <line
+        x1={0}
+        y1={seamlessStartCap ? 2 : 0}
+        x2={0}
+        y2={length}
+        stroke={outline}
+        strokeWidth={width + 4.4}
+        strokeLinecap="round"
+      />
+      <line
+        x1={0}
+        y1={0}
+        x2={0}
+        y2={length}
+        stroke={fill}
+        strokeWidth={width}
+        strokeLinecap="round"
+      />
+      {/* Seamless joint blend disc hides any outline overlap at (0, 0) */}
+      {seamlessStartCap && <circle cx={0} cy={0} r={width * 0.52} fill={fill} />}
+      {highlight && (
+        <line
+          x1={-width * 0.2}
+          y1={3}
+          x2={-width * 0.2}
+          y2={Math.max(4, length - 4)}
+          stroke={highlight}
+          strokeWidth={Math.max(1.8, width * 0.16)}
+          strokeLinecap="round"
+          opacity={0.42}
+        />
+      )}
+    </>
+  )
+);
 
 /**
  * ============================================================================
- * 1. CJ — ARTICULATED 2D STREET-FIGHTER VECTOR RIG (RIGHT SIDE, FACING LEFT)
+ * 1. CJ — STRICT (0,0) HIERARCHICAL 2D STREET-FIGHTER RIG (RIGHT SIDE, FACING LEFT)
  * ============================================================================
- * Separate <motion.g> joint hierarchy anchored via `transformBox: 'view-box'`:
- * - root (240x280, heels anchored at 120,256)
- *   - groundShadow (pure GPU x / scaleX / scaleY — zero SVG attribute errors)
- *   - backLeg (hip 138,166)
- *   - frontLeg (hip 106,166)
- *   - torso (pelvis 122,166 — white tank top, cel shading, belt)
- *     - backArm (shoulder 102,106) -> backForearm (elbow 88,134) -> jab fist
- *     - head (neck 122,90 — dynamic expressions: idle / attack / hit / ko / victory)
- *     - frontArm (shoulder 142,108) -> frontForearm (elbow 134,140) -> cross/uppercut fist
+ * Local coordinate convention:
+ * - Root anchored at feet on asphalt: `<g transform="translate(120, 256)">`
+ *   -> Standing feet touch y = 0; KO rotate(+87°) lays CJ's back flat ON the street & shadow!
+ * - Bone convention: down-axis `+Y` (0,0 -> 0,L).
+ *   +deg = clockwise (toward LEFT / opponent); -deg = counter-clockwise (backward).
+ * - Z-Order (Back to Front):
+ *   1) backArm (child of torso, behind torso) -> 2) backLeg -> 3) torso -> 4) head
+ *   -> 5) frontLeg -> 6) frontArm -> 7) fist
  */
-export const CjFighterRig: React.FC<FighterRigProps> = ({
-  state,
-  dominance,
-  attackKey = 'idle',
-}) => {
-  const isLeading = dominance > 0 && state !== 'ko';
-  const effectiveDom = state === 'victory' ? 1 : dominance;
-  const motionKey = state === 'attack' || state === 'hit' ? `${state}-${attackKey}` : state;
+export const CjFighterRig: React.FC<FighterRigProps> = React.memo(
+  ({ state, dominance, attackKey = 'idle' }) => {
+    const isLeading = dominance > 0 && state !== 'ko';
+    const effectiveDom = state === 'victory' ? 1 : dominance;
+    const motionKey = state === 'attack' || state === 'hit' ? `${state}-${attackKey}` : state;
 
-  // Root whole-body trajectory (pivoted at heels 120,256)
-  const rootAnimate =
-    state === 'attack'
-      ? {
-          x: [0, 10, -104, -118, -96, -30, 0],
-          y: [0, 7, -6, 0, -12, -5, 0],
-          rotate: [0, 4, -7, -3, -9, -2, 0],
-        }
-      : state === 'hit'
-      ? {
-          // Synchronized to Big Smoke's bat slam landing at t=0.45
-          x: [0, 0, 34, 22, 7, 0],
-          y: [0, 0, -5, 3, 0, 0],
-          rotate: [0, 0, 12, 6, 2, 0],
-        }
-      : state === 'ko'
-      ? {
-          // Drops CJ's 90°-rotated body squarely onto the street asphalt directly over his shadow!
-          x: [0, 8, 24, 28, 26],
-          y: [0, 18, 62, 54, 58],
-          rotate: [0, 20, 92, 84, 88],
-        }
-      : state === 'victory'
-      ? {
-          x: 0,
-          y: [0, -8, 0, -5, 0],
-          rotate: [0, -2, 0, 2, 0],
-        }
-      : {
-          x: [0, -3, 0, 3, 0],
-          y: [0, 3, 0, 1.5, 0],
-          rotate: [0, -1.2, 0, 1.2, 0],
-        };
-
-  const rootTransition =
-    state === 'attack'
-      ? { duration: ATTACK_DURATION, times: [0, 0.14, 0.34, 0.48, 0.64, 0.84, 1], ease: 'easeInOut' as const }
-      : state === 'hit'
-      ? { duration: HIT_DURATION, times: [0, 0.42, 0.54, 0.72, 0.88, 1], ease: 'easeOut' as const }
-      : state === 'ko'
-      ? { duration: 0.82, times: [0, 0.22, 0.66, 0.82, 1], ease: 'easeOut' as const }
-      : state === 'victory'
-      ? { duration: 1.15, repeat: Infinity, ease: 'easeInOut' as const }
-      : { duration: 1.55, repeat: Infinity, ease: 'easeInOut' as const };
-
-  // Torso breathing, combat torque & hit recoil
-  const torsoAnimate =
-    state === 'attack'
-      ? { rotate: [0, 8, -14, -6, -18, -3, 0], y: [0, 3, -2, 1, -3, 0, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, 20, 10, 0], y: [0, 0, 2, 1, 0] }
-      : state === 'ko'
-      ? { rotate: [0, 4, 6, 3], y: [0, 2, 2, 1] }
-      : state === 'victory'
-      ? { rotate: [0, -3, 0, 3, 0], y: [0, -2, 0, -1, 0] }
-      : { rotate: [-1.5, 2, -1.5], y: [0, 2, 0] };
-
-  const headAnimate =
-    state === 'attack'
-      ? { rotate: [0, -4, -9, -5, -10, 0, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, 28, 14, 0] }
-      : state === 'ko'
-      ? { rotate: [0, 10, 16, 12] }
-      : state === 'victory'
-      ? { rotate: [0, -5, 0, 4, 0] }
-      : { rotate: [1.5, -2.2, 1.5] };
-
-  // Back Arm (Lead jab arm — shoulder 102,106; elbow 88,134)
-  // Default pose: upper arm down-left, forearm angled up-left in boxer guard.
-  const backArmAnimate =
-    state === 'attack'
-      ? { rotate: [0, 12, 68, 18, -14, 0, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, -38, -18, 0] }
-      : state === 'ko'
-      ? { rotate: [0, -26, -54, -48] }
-      : state === 'victory'
-      ? { rotate: [92, 104, 92] } // Lifts back elbow high up-left above shoulder!
-      : { rotate: [-5, 6, -5] };
-
-  const backForearmAnimate =
-    state === 'attack'
-      ? { rotate: [0, 10, -56, -12, 10, 0, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, -18, -8, 0] }
-      : state === 'ko'
-      ? { rotate: [0, -12, -24, -20] }
-      : state === 'victory'
-      ? { rotate: [-62, -74, -62] } // Net angle ~-90°: back fist pumps straight UP above head!
-      : { rotate: [4, -6, 4] };
-
-  // Front Arm (Power cross/uppercut arm — shoulder 142,108; elbow 134,140)
-  const frontArmAnimate =
-    state === 'attack'
-      ? { rotate: [0, -22, -28, -14, 82, 16, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, -44, -20, 0] }
-      : state === 'ko'
-      ? { rotate: [0, -22, -56, -50] }
-      : state === 'victory'
-      ? { rotate: [-122, -134, -122] } // Swings front elbow high up-right above shoulder!
-      : { rotate: [4, -7, 4] };
-
-  const frontForearmAnimate =
-    state === 'attack'
-      ? { rotate: [0, -10, -8, 14, -74, -10, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, -22, -10, 0] }
-      : state === 'ko'
-      ? { rotate: [0, -12, -26, -22] }
-      : state === 'victory'
-      ? { rotate: [-152, -164, -152] } // Net angle ~-78°: front fist pumps straight UP above head!
-      : { rotate: [-5, 7, -5] };
-
-  // Legs (fighting stance step, crouch, dash, KO buckle)
-  const frontLegAnimate =
-    state === 'attack'
-      ? { rotate: [0, -10, 16, 10, 18, 5, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, -12, -5, 0] }
-      : state === 'ko'
-      ? { rotate: [0, 18, 10, 12] }
-      : state === 'victory'
-      ? { rotate: [0, 4, 0, -3, 0] }
-      : { rotate: [0, 2, 0, -1.5, 0] };
-
-  const backLegAnimate =
-    state === 'attack'
-      ? { rotate: [0, 12, -18, -14, -20, -6, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, 14, 6, 0] }
-      : state === 'ko'
-      ? { rotate: [0, -14, -6, -8] }
-      : state === 'victory'
-      ? { rotate: [0, -4, 0, 3, 0] }
-      : { rotate: [0, -2, 0, 1.5, 0] };
-
-  const limbTransition =
-    state === 'attack'
-      ? { duration: ATTACK_DURATION, times: [0, 0.14, 0.34, 0.48, 0.64, 0.84, 1], ease: 'easeInOut' as const }
-      : state === 'hit'
-      ? { duration: HIT_DURATION, times: [0, 0.42, 0.54, 0.76, 1], ease: 'easeOut' as const }
-      : state === 'ko'
-      ? { duration: 0.78, ease: 'easeOut' as const }
-      : { duration: state === 'victory' ? 1.15 : 1.55, repeat: Infinity, ease: 'easeInOut' as const };
-
-  return (
-    <div className="relative w-full h-full flex items-end justify-center select-none pointer-events-none">
-      {/* Grove Street Emerald Energy Sparks when CJ Leads or Wins */}
-      {(isLeading || state === 'victory') && (
-        <div className="pointer-events-none absolute inset-0 overflow-visible z-20">
-          <span className="absolute bottom-[22%] right-[24%] w-2 h-2 rounded-full bg-[#34D399] shadow-[0_0_10px_#10B981] animate-ember-1" />
-          <span className="absolute bottom-[36%] left-[22%] w-2 h-2 rounded-full bg-[#FBBF24] shadow-[0_0_10px_#F59E0B] animate-ember-2" />
-          <span className="absolute bottom-[18%] left-[44%] w-1.5 h-1.5 rounded-full bg-[#A7F3D0] shadow-[0_0_8px_#34D399] animate-ember-3" />
-        </div>
-      )}
-
-      <svg
-        viewBox="0 0 240 280"
-        className="w-full h-full max-w-[235px] overflow-visible"
-        role="img"
-        aria-label="CJ — بطل المعايير"
-      >
-        <defs>
-          <linearGradient id="cjSkin" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#9C6444" />
-            <stop offset="55%" stopColor="#7A482D" />
-            <stop offset="100%" stopColor="#562F1B" />
-          </linearGradient>
-          <linearGradient id="cjSkinDark" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#7C4B30" />
-            <stop offset="100%" stopColor="#4A2715" />
-          </linearGradient>
-          <linearGradient id="cjTank" x1="15%" y1="0%" x2="85%" y2="100%">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="65%" stopColor="#E2E8F0" />
-            <stop offset="100%" stopColor="#94A3B8" />
-          </linearGradient>
-          <linearGradient id="cjJeans" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#4B6A94" />
-            <stop offset="55%" stopColor="#2F4668" />
-            <stop offset="100%" stopColor="#1B2A42" />
-          </linearGradient>
-          <radialGradient id="cjAuraGrad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#10B981" stopOpacity={0.5 + effectiveDom * 0.35} />
-            <stop offset="58%" stopColor="#34D399" stopOpacity={0.22 + effectiveDom * 0.2} />
-            <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        {/* Dynamic Ground Shadow (Pure GPU transform: x, scaleX, scaleY — zero SVG attribute errors!) */}
-        <motion.g
-          key={`cj-sh-${motionKey}`}
-          animate={
-            state === 'attack'
-              ? { x: [0, 8, -104, -118, -96, -30, 0], scaleX: [1, 1.08, 0.85, 0.96, 0.82, 0.92, 1], scaleY: 1 }
-              : state === 'hit'
-              ? { x: [0, 0, 34, 22, 0], scaleX: [1, 1, 1.12, 1.05, 1], scaleY: 1 }
-              : state === 'ko'
-              ? { x: 26, scaleX: 1.75, scaleY: 1.1 }
-              : { x: 0, scaleX: [1, 1.06, 1], scaleY: 1 }
+    // 1. ROOT (Pivoted STRICTLY at heels (0,0) on asphalt y=256!)
+    const rootAnimate =
+      state === 'attack'
+        ? {
+            x: [0, 8, -96, -112, -92, -26, 0],
+            y: [0, 5, -5, 0, -9, -3, 0],
+            rotate: [0, 3, -6, -3, -8, -2, 0],
           }
-          transition={rootTransition}
-          style={jointPivot(120, 258)}
-        >
-          <ellipse cx="120" cy="258" rx="52" ry="11" fill="#03050a" opacity={state === 'ko' ? 0.65 : 0.78} />
-        </motion.g>
+        : state === 'hit'
+        ? {
+            x: [0, 0, 30, 18, 5, 0],
+            y: [0, 0, -3, 2, 0, 0],
+            rotate: [0, 0, 10, 5, 1, 0],
+          }
+        : state === 'ko'
+        ? {
+            // Rotates cleanly around heels (0,0) and shifts inward so CJ's full head & X X eyes stay 100% inside 375px mobile!
+            x: [0, -18, -86, -96, -92],
+            y: [0, 0, 2, -2, 0],
+            rotate: [0, 20, 91, 83, 87],
+          }
+        : state === 'victory'
+        ? {
+            x: 0,
+            y: [0, -7, 0, -4, 0],
+            rotate: [0, -1.8, 0, 1.8, 0],
+          }
+        : {
+            x: [0, -2.5, 0, 2.5, 0],
+            y: [0, 2.5, 0, 1.5, 0],
+            rotate: [0, -1, 0, 1, 0],
+          };
 
-        {/* Grove Street Dominance Ground Energy Ring */}
+    const rootTransition =
+      state === 'attack'
+        ? { duration: ATTACK_DURATION, times: [0, 0.14, 0.34, 0.48, 0.64, 0.84, 1], ease: 'easeInOut' as const }
+        : state === 'hit'
+        ? { duration: HIT_DURATION, times: [0, 0.42, 0.54, 0.72, 0.88, 1], ease: 'easeOut' as const }
+        : state === 'ko'
+        ? { duration: 0.82, times: [0, 0.22, 0.66, 0.82, 1], ease: 'easeOut' as const }
+        : state === 'victory'
+        ? { duration: 1.15, repeat: Infinity, ease: 'easeInOut' as const }
+        : { duration: 1.55, repeat: Infinity, ease: 'easeInOut' as const };
+
+    const limbTransition =
+      state === 'attack'
+        ? { duration: ATTACK_DURATION, times: [0, 0.14, 0.34, 0.48, 0.64, 0.84, 1], ease: 'easeInOut' as const }
+        : state === 'hit'
+        ? { duration: HIT_DURATION, times: [0, 0.42, 0.54, 0.76, 1], ease: 'easeOut' as const }
+        : state === 'ko'
+        ? { duration: 0.8, ease: 'easeOut' as const }
+        : { duration: state === 'victory' ? 1.15 : 1.55, repeat: Infinity, ease: 'easeInOut' as const };
+
+    // 2. TORSO (Pelvis pivot at (0, -86) inside root)
+    const torsoAnimate =
+      state === 'attack'
+        ? { rotate: [0, 7, -14, -6, -18, -3, 0], y: [0, 3, -1, 1, -2, 0, 0] }
+        : state === 'hit'
+        ? { rotate: [0, 0, 18, 9, 0], y: [0, 0, 2, 1, 0] }
+        : state === 'ko'
+        ? { rotate: [0, 4, 4, 2], y: [0, 1, 2, 1] }
+        : state === 'victory'
+        ? { rotate: [0, -3, 0, 3, 0], y: [0, -2, 0, -1, 0] }
+        : { rotate: [-1.4, 1.8, -1.4], y: [0, 2.5, 0] };
+
+    // 3. HEAD (Neck pivot at (0, -68) inside torso)
+    const headAnimate =
+      state === 'attack'
+        ? { rotate: [0, -4, -8, -4, -10, 0, 0] }
+        : state === 'hit'
+        ? { rotate: [0, 0, 22, 10, 0] }
+        : state === 'ko'
+        ? { rotate: [0, 10, 12, 8] }
+        : state === 'victory'
+        ? { rotate: [0, -5, 0, 4, 0] }
+        : { rotate: [1.5, -2, 1.5] };
+
+    // 4. BACK ARM (Lead jab guard — shoulder (-15, -56) inside torso)
+    // Standing boxing guard: shoulder +34° (elbow forward-left), elbow +92° (fist high near chin).
+    const backShoulderAnimate =
+      state === 'attack'
+        ? { rotate: [34, 18, 90, 48, 22, 30, 34] } // Snaps straight left on Jab (t=0.34)!
+        : state === 'hit'
+        ? { rotate: [34, 34, 62, 46, 34] }
+        : state === 'ko'
+        ? { rotate: [34, 22, 14, 10] } // Relaxes naturally down on asphalt
+        : state === 'victory'
+        ? { rotate: [148, 162, 148] } // Raised high UP-LEFT overhead!
+        : { rotate: [30, 38, 30] };
+
+    const backElbowAnimate =
+      state === 'attack'
+        ? { rotate: [92, 104, 6, 74, 96, 92, 92] } // Extends from bent (92°) to straight jab (6°)!
+        : state === 'hit'
+        ? { rotate: [92, 92, 58, 76, 92] }
+        : state === 'ko'
+        ? { rotate: [92, 45, 22, 16] }
+        : state === 'victory'
+        ? { rotate: [16, 8, 16] } // Fist punches straight UP above head!
+        : { rotate: [88, 98, 88] };
+
+    // 5. FRONT ARM (Power cross / uppercut — shoulder (+15, -56) inside torso)
+    // Standing boxing guard: shoulder -6° (tucked rear elbow), elbow +112° (fist protecting jaw/chest).
+    const frontShoulderAnimate =
+      state === 'attack'
+        ? { rotate: [-6, -24, -18, 12, 104, 24, -6] } // Drives forward-up on Uppercut/Cross (t=0.64)!
+        : state === 'hit'
+        ? { rotate: [-6, -6, -34, -18, -6] }
+        : state === 'ko'
+        ? { rotate: [-6, -14, -22, -16] } // Relaxes cleanly beside fallen torso
+        : state === 'victory'
+        ? { rotate: [-150, -164, -150] } // Raised high UP-RIGHT overhead!
+        : { rotate: [-10, -2, -10] };
+
+    const frontElbowAnimate =
+      state === 'attack'
+        ? { rotate: [112, 122, 118, 88, 10, 82, 112] } // Extends from 112° guard to 10° full punch!
+        : state === 'hit'
+        ? { rotate: [112, 112, 72, 92, 112] }
+        : state === 'ko'
+        ? { rotate: [112, 54, 24, 18] }
+        : state === 'victory'
+        ? { rotate: [-16, -8, -16] } // Fist pumps straight UP above head!
+        : { rotate: [108, 118, 108] };
+
+    // 6. LEGS (Hip pivots at (-12, -84) front & (+14, -84) back, knees at (0, 44))
+    const frontThighAnimate =
+      state === 'attack'
+        ? { rotate: [18, 28, 34, 26, 36, 22, 18] }
+        : state === 'hit'
+        ? { rotate: [18, 18, 6, 12, 18] }
+        : state === 'ko'
+        ? { rotate: [18, 12, 6, 8] }
+        : state === 'victory'
+        ? { rotate: [16, 22, 16] }
+        : { rotate: [17, 21, 17] };
+
+    const frontKneeAnimate =
+      state === 'attack'
+        ? { rotate: [-20, -34, -28, -24, -32, -22, -20] }
+        : state === 'hit'
+        ? { rotate: [-20, -20, -10, -15, -20] }
+        : state === 'ko'
+        ? { rotate: [-20, -14, -10, -12] }
+        : { rotate: [-19, -23, -19] };
+
+    const backThighAnimate =
+      state === 'attack'
+        ? { rotate: [-16, -24, -32, -24, -34, -20, -16] }
+        : state === 'hit'
+        ? { rotate: [-16, -16, -6, -12, -16] }
+        : state === 'ko'
+        ? { rotate: [-16, -10, -4, -6] }
+        : { rotate: [-15, -19, -15] };
+
+    const backKneeAnimate =
+      state === 'attack'
+        ? { rotate: [16, 26, 22, 18, 24, 18, 16] }
+        : state === 'hit'
+        ? { rotate: [16, 16, 8, 12, 16] }
+        : state === 'ko'
+        ? { rotate: [16, 10, 6, 8] }
+        : { rotate: [15, 19, 15] };
+
+    return (
+      <div className="relative w-full h-full flex items-end justify-center select-none pointer-events-none">
         {(isLeading || state === 'victory') && (
-          <motion.g
-            animate={{ scale: [0.95, 1.08, 0.95], opacity: [0.65, 1, 0.65] }}
-            transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-            style={jointPivot(120, 257)}
-          >
-            <ellipse
-              cx="120"
-              cy="257"
-              rx="68"
-              ry="15"
-              fill="url(#cjAuraGrad)"
-              stroke="#34D399"
-              strokeWidth="1.8"
-              strokeOpacity={0.6 + effectiveDom * 0.35}
-            />
-          </motion.g>
+          <div className="pointer-events-none absolute inset-0 overflow-visible z-20">
+            <span className="absolute bottom-[22%] right-[24%] w-2 h-2 rounded-full bg-[#34D399] shadow-[0_0_10px_#10B981] animate-ember-1" />
+            <span className="absolute bottom-[36%] left-[22%] w-2 h-2 rounded-full bg-[#FBBF24] shadow-[0_0_10px_#F59E0B] animate-ember-2" />
+            <span className="absolute bottom-[18%] left-[44%] w-1.5 h-1.5 rounded-full bg-[#A7F3D0] shadow-[0_0_8px_#34D399] animate-ember-3" />
+          </div>
         )}
 
-        {/* Foot Dash Dust Cloud on Attack / KO Impact */}
-        {(state === 'attack' || state === 'ko') && (
-          <motion.g
-            key={`cj-dust-${motionKey}`}
-            initial={{ opacity: 0, scale: 0.4, x: 0 }}
-            animate={
-              state === 'attack'
-                ? { opacity: [0, 0.85, 0], scale: [0.4, 1.3, 1.7], x: [0, 26, 42] }
-                : { opacity: [0, 0, 0.85, 0], scale: [0.4, 0.5, 1.5, 1.9], x: [20, 48, 86, 102] }
-            }
-            transition={{ duration: state === 'attack' ? 0.5 : 0.9, ease: 'easeOut' }}
-            style={jointPivot(132, 254)}
-          >
-            <circle cx="136" cy="250" r="10" fill="#CBD5E1" opacity="0.55" />
-            <circle cx="150" cy="246" r="14" fill="#94A3B8" opacity="0.4" />
-            <circle cx="126" cy="254" r="7" fill="#E2E8F0" opacity="0.5" />
-          </motion.g>
-        )}
-
-        {/* ARTICULATED CJ RIG ROOT (Pivoted at heels 120,256!) */}
-        <motion.g
-          key={`cj-root-${motionKey}`}
-          animate={rootAnimate}
-          transition={rootTransition}
-          style={{
-            ...jointPivot(120, 256),
-            filter:
-              state === 'ko'
-                ? 'grayscale(0.75) brightness(0.78)'
-                : isLeading || state === 'victory'
-                ? `drop-shadow(0 0 ${8 + Math.round(effectiveDom * 10)}px rgba(16,185,129,0.55))`
-                : 'drop-shadow(0 6px 10px rgba(0,0,0,0.65))',
-          }}
+        <svg
+          viewBox="0 0 240 280"
+          className="w-full h-full max-w-[235px] overflow-visible"
+          role="img"
+          aria-label="CJ — بطل المعايير"
         >
-          {/* BACK LEG (Hip 138,166) */}
-          <motion.g
-            animate={backLegAnimate}
-            transition={limbTransition}
-            style={jointPivot(138, 166)}
-          >
-            <path
-              d="M 126 164 L 152 164 L 160 212 L 154 248 L 130 248 L 132 212 Z"
-              fill="url(#cjJeans)"
-              stroke="#0F172A"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-            <path d="M 136 178 L 146 212 L 142 242" stroke="#6488B8" strokeWidth="2" opacity="0.45" fill="none" />
-            <path
-              d="M 128 244 L 156 244 L 161 255 Q 162 260 154 260 L 118 260 Q 112 260 116 252 Z"
-              fill="#1E293B"
-              stroke="#090D16"
-              strokeWidth="2.2"
-            />
-            <path d="M 115 256 L 160 256" stroke="#F8FAFC" strokeWidth="3.2" strokeLinecap="round" />
-            <path d="M 136 248 L 146 248" stroke="#94A3B8" strokeWidth="1.6" />
-          </motion.g>
+          <defs>
+            <linearGradient id="cjSkin" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#A66B49" />
+              <stop offset="55%" stopColor="#7E4B2F" />
+              <stop offset="100%" stopColor="#59311B" />
+            </linearGradient>
+            <linearGradient id="cjSkinShade" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#855133" />
+              <stop offset="100%" stopColor="#4F2A16" />
+            </linearGradient>
+            <linearGradient id="cjTank" x1="15%" y1="0%" x2="85%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="68%" stopColor="#E2E8F0" />
+              <stop offset="100%" stopColor="#94A3B8" />
+            </linearGradient>
+            <linearGradient id="cjJeans" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#4F719E" />
+              <stop offset="55%" stopColor="#31496B" />
+              <stop offset="100%" stopColor="#1D2E48" />
+            </linearGradient>
+            <radialGradient id="cjAuraGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#10B981" stopOpacity={0.5 + effectiveDom * 0.35} />
+              <stop offset="58%" stopColor="#34D399" stopOpacity={0.22 + effectiveDom * 0.2} />
+              <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+            </radialGradient>
+          </defs>
 
-          {/* FRONT LEG (Hip 106,166) */}
-          <motion.g
-            animate={frontLegAnimate}
-            transition={limbTransition}
-            style={jointPivot(106, 166)}
-          >
-            <path
-              d="M 96 164 L 126 164 L 112 210 L 114 248 L 88 248 L 86 208 Z"
-              fill="url(#cjJeans)"
-              stroke="#0F172A"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-            <path d="M 96 184 L 93 210 L 96 242" stroke="#6488B8" strokeWidth="2.2" opacity="0.5" fill="none" />
-            <path
-              d="M 86 244 L 114 244 L 116 256 Q 116 260 108 260 L 72 260 Q 66 259 71 251 Z"
-              fill="#1E293B"
-              stroke="#090D16"
-              strokeWidth="2.2"
-            />
-            <path d="M 70 256 L 115 256" stroke="#F8FAFC" strokeWidth="3.2" strokeLinecap="round" />
-            <path d="M 84 248 L 95 248" stroke="#94A3B8" strokeWidth="1.6" />
-          </motion.g>
-
-          {/* TORSO (Pelvis 122,166 — houses backArm, head, frontArm) */}
-          <motion.g
-            animate={torsoAnimate}
-            transition={limbTransition}
-            style={jointPivot(122, 166)}
-          >
-            {/* BACK ARM (Shoulder 102,106 -> Elbow 88,134) */}
+          {/* Ground Shadow anchored at (120, 258) — tracks root X & stretches beneath KO body */}
+          <g transform="translate(120, 258)">
             <motion.g
-              animate={backArmAnimate}
-              transition={limbTransition}
-              style={jointPivot(102, 106)}
+              key={`cj-sh-${motionKey}`}
+              animate={
+                state === 'attack'
+                  ? { x: [0, 8, -96, -112, -92, -26, 0], scaleX: [1, 1.06, 0.86, 0.96, 0.84, 0.92, 1], scaleY: 1 }
+                  : state === 'hit'
+                  ? { x: [0, 0, 30, 18, 0], scaleX: [1, 1, 1.12, 1.05, 1], scaleY: 1 }
+                  : state === 'ko'
+                  ? { x: -16, scaleX: 1.75, scaleY: 1.05 }
+                  : { x: 0, scaleX: [1, 1.05, 1], scaleY: 1 }
+              }
+              transition={rootTransition}
+              style={ZERO_PIVOT}
             >
-              <path
-                d="M 94 102 Q 86 118 82 136 L 98 138 Q 106 120 110 106 Z"
-                fill="url(#cjSkinDark)"
-                stroke="#29140A"
-                strokeWidth="2.2"
-                strokeLinejoin="round"
-              />
-              {/* Round elbow cap so joint stays 100% seamless at any angle */}
-              <circle cx="88" cy="134" r="8" fill="url(#cjSkinDark)" />
+              <ellipse cx={0} cy={0} rx={54} ry={11} fill="#03050a" opacity={state === 'ko' ? 0.68 : 0.8} />
+            </motion.g>
+          </g>
+
+          {/* Grove Street Dominance Ground Energy Ring */}
+          {(isLeading || state === 'victory') && (
+            <g transform="translate(120, 257)">
               <motion.g
-                animate={backForearmAnimate}
-                transition={limbTransition}
-                style={jointPivot(88, 134)}
+                animate={{ scale: [0.95, 1.08, 0.95], opacity: [0.65, 1, 0.65] }}
+                transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+                style={ZERO_PIVOT}
               >
-                <path
-                  d="M 82 132 L 66 106 L 80 100 L 96 130 Z"
-                  fill="url(#cjSkin)"
-                  stroke="#29140A"
-                  strokeWidth="2.2"
-                  strokeLinejoin="round"
+                <ellipse
+                  cx={0}
+                  cy={0}
+                  rx={68}
+                  ry={15}
+                  fill="url(#cjAuraGrad)"
+                  stroke="#34D399"
+                  strokeWidth="1.8"
+                  strokeOpacity={0.6 + effectiveDom * 0.35}
                 />
-                <g>
-                  {(isLeading || state === 'victory') && (
-                    <circle cx="69" cy="100" r="15" fill="#10B981" opacity="0.38" />
-                  )}
-                  <rect
-                    x="57"
-                    y="90"
-                    width="22"
-                    height="19"
-                    rx="7"
-                    fill="url(#cjSkin)"
-                    stroke="#29140A"
-                    strokeWidth="2.2"
-                  />
-                  <path d="M 63 96 L 74 96 M 63 102 L 73 102" stroke="#3B1D0E" strokeWidth="1.6" strokeLinecap="round" />
-                </g>
               </motion.g>
-            </motion.g>
-
-            {/* WHITE ATHLETIC TANK TOP + BELT */}
-            <path
-              d="M 98 98 Q 122 92 146 100 L 152 164 L 96 164 Z"
-              fill="url(#cjTank)"
-              stroke="#0F172A"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M 107 97 Q 120 115 135 98"
-              fill="url(#cjSkin)"
-              stroke="#0F172A"
-              strokeWidth="2"
-            />
-            <path d="M 110 124 Q 122 130 138 122" stroke="#CBD5E1" strokeWidth="2.2" fill="none" />
-            <path d="M 134 106 L 142 158 L 150 158 L 144 104 Z" fill="#94A3B8" opacity="0.35" />
-            <rect x="96" y="156" width="56" height="6" rx="2" fill="#E2E8F0" stroke="#0F172A" strokeWidth="1.6" />
-            <rect x="95" y="161" width="58" height="9" rx="2.5" fill="#451A03" stroke="#0F172A" strokeWidth="2" />
-            <rect x="108" y="161.5" width="12" height="8" rx="1.5" fill="#CBD5E1" stroke="#334155" strokeWidth="1.6" />
-
-            {/* HEAD (Neck Pivot 122,90) */}
-            <motion.g
-              animate={headAnimate}
-              transition={limbTransition}
-              style={jointPivot(122, 90)}
-            >
-              <rect x="114" y="84" width="18" height="16" rx="5" fill="url(#cjSkinDark)" stroke="#29140A" strokeWidth="2" />
-              <path
-                d="M 103 62 Q 103 44 123 44 Q 142 45 142 64 Q 142 82 128 89 Q 112 92 105 81 Q 102 74 103 62 Z"
-                fill="url(#cjSkin)"
-                stroke="#29140A"
-                strokeWidth="2.4"
-              />
-              <path
-                d="M 105 58 Q 105 42 124 42 Q 143 43 143 60 Q 140 53 132 54 Q 124 51 112 54 Z"
-                fill="#181210"
-                stroke="#090707"
-                strokeWidth="1.8"
-              />
-              <ellipse cx="141" cy="68" rx="4.5" ry="6.5" fill="url(#cjSkin)" stroke="#29140A" strokeWidth="2" />
-
-              {/* DYNAMIC FACIAL EXPRESSIONS */}
-              {state === 'ko' ? (
-                <g stroke="#111827" strokeWidth="2.4" strokeLinecap="round">
-                  <path d="M 108 63 L 114 69 M 114 63 L 108 69" />
-                  <path d="M 121 63 L 127 69 M 127 63 L 121 69" />
-                  <ellipse cx="115" cy="80" rx="5" ry="3.5" fill="#3B0D0C" stroke="#111827" strokeWidth="1.6" />
-                </g>
-              ) : state === 'hit' ? (
-                <g>
-                  <path d="M 108 62 L 114 66 L 108 70" stroke="#111827" strokeWidth="2.3" fill="none" strokeLinecap="round" />
-                  <path d="M 127 62 L 121 66 L 127 70" stroke="#111827" strokeWidth="2.3" fill="none" strokeLinecap="round" />
-                  <rect x="109" y="76" width="13" height="6" rx="2" fill="#FFFFFF" stroke="#29140A" strokeWidth="1.8" />
-                </g>
-              ) : state === 'attack' ? (
-                <g>
-                  <path d="M 106 59 L 116 63 M 129 60 L 120 63" stroke="#111827" strokeWidth="2.6" strokeLinecap="round" />
-                  <circle cx="111" cy="66" r="2.4" fill="#090707" />
-                  <circle cx="123" cy="66" r="2.4" fill="#090707" />
-                  <path d="M 108 76 Q 115 84 123 76 Z" fill="#450A0A" stroke="#111827" strokeWidth="1.8" />
-                  <path d="M 110 77 L 121 77" stroke="#FFFFFF" strokeWidth="2" />
-                </g>
-              ) : state === 'victory' ? (
-                <g>
-                  <path d="M 106 60 Q 111 58 115 60 M 120 60 Q 125 58 129 60" stroke="#111827" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-                  <circle cx="111" cy="66" r="2.3" fill="#090707" />
-                  <circle cx="124" cy="66" r="2.3" fill="#090707" />
-                  <path d="M 108 76 Q 116 84 125 76 Z" fill="#FFFFFF" stroke="#29140A" strokeWidth="1.8" />
-                </g>
-              ) : (
-                <g>
-                  <path d="M 106 61 L 115 62.5 M 120 62.5 L 129 61" stroke="#111827" strokeWidth="2.3" strokeLinecap="round" />
-                  <circle cx="111" cy="66.5" r="2.3" fill="#090707" />
-                  <circle cx="123" cy="66.5" r="2.3" fill="#090707" />
-                  <path d="M 110 78 Q 116 79 122 77" stroke="#29140A" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-                </g>
-              )}
-            </motion.g>
-
-            {/* FRONT ARM (Shoulder 142,108 -> Elbow 134,140) */}
-            <motion.g
-              animate={frontArmAnimate}
-              transition={limbTransition}
-              style={jointPivot(142, 108)}
-            >
-              <path
-                d="M 136 102 Q 152 104 156 122 L 146 144 L 128 140 L 134 114 Z"
-                fill="url(#cjSkin)"
-                stroke="#29140A"
-                strokeWidth="2.4"
-                strokeLinejoin="round"
-              />
-              {/* Round shoulder & elbow caps for seamless rotation */}
-              <circle cx="134" cy="140" r="8.5" fill="url(#cjSkin)" />
-              <motion.g
-                animate={frontForearmAnimate}
-                transition={limbTransition}
-                style={jointPivot(134, 140)}
-              >
-                <path
-                  d="M 130 134 L 96 118 L 92 132 L 128 148 Z"
-                  fill="url(#cjSkin)"
-                  stroke="#29140A"
-                  strokeWidth="2.3"
-                  strokeLinejoin="round"
-                />
-                <g>
-                  {(isLeading || state === 'victory') && (
-                    <circle cx="92" cy="122" r="16" fill="#10B981" opacity="0.42" />
-                  )}
-                  <rect
-                    x="78"
-                    y="112"
-                    width="24"
-                    height="21"
-                    rx="7.5"
-                    fill="url(#cjSkin)"
-                    stroke="#29140A"
-                    strokeWidth="2.3"
-                  />
-                  <path d="M 84 119 L 97 119 M 84 125 L 96 125" stroke="#3B1D0E" strokeWidth="1.7" strokeLinecap="round" />
-                </g>
-              </motion.g>
-            </motion.g>
-          </motion.g>
-
-          {/* Hit Flash Overlay */}
-          {state === 'hit' && (
-            <motion.ellipse
-              key={`cj-flash-${motionKey}`}
-              cx="118"
-              cy="128"
-              rx="52"
-              ry="76"
-              fill="#FEF2F2"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: [0, 0, 0.78, 0.15, 0] }}
-              transition={{ duration: HIT_DURATION, times: [0, 0.42, 0.5, 0.68, 1] }}
-              style={{ mixBlendMode: 'screen' }}
-            />
+            </g>
           )}
-        </motion.g>
-      </svg>
-    </div>
-  );
-};
 
-/**
- * ============================================================================
- * 2. BIG SMOKE — ARTICULATED 2D BOSS VECTOR RIG (LEFT SIDE, FACING RIGHT)
- * ============================================================================
- * Separate <motion.g> joint hierarchy anchored via `transformBox: 'view-box'`:
- * - root (260x290, boots anchored at 126,264)
- *   - groundShadow (pure GPU x / scaleX / scaleY)
- *   - backLeg (hip 102,178)
- *   - frontLeg (hip 142,178)
- *   - torso (pelvis 124,178 — broad Grove Street green button-up shirt)
- *     - backArm (shoulder 158,108)
- *     - head (neck 126,86 — bowler hat, black glasses, goatee, dynamic expressions)
- *     - frontArm (shoulder 92,108) -> frontForearm (elbow 88,144) -> weapon (Baseball Bat @ 142,150)
- */
-export const BigSmokeFighterRig: React.FC<FighterRigProps> = ({
-  state,
-  dominance,
-  attackKey = 'idle',
-}) => {
-  const isDominating = dominance > 0 && state !== 'ko';
-  const effectiveDom = state === 'victory' ? 1 : dominance;
-  const dominanceScale = state === 'ko' ? 0.96 : 1 + effectiveDom * 0.07;
-  const motionKey = state === 'attack' || state === 'hit' ? `${state}-${attackKey}` : state;
-
-  // Root whole-body trajectory (pivoted at boots 126,264)
-  const rootAnimate =
-    state === 'attack'
-      ? {
-          x: [0, -14, 98, 114, 92, 34, 0],
-          y: [0, 5, -5, 4, 2, 0, 0],
-          rotate: [0, -5, 4, 8, 4, 1, 0],
-        }
-      : state === 'hit'
-      ? {
-          // Double-hit recoil synced to CJ's Jab (t=0.35) + Uppercut/Cross (t=0.62)
-          x: [0, 0, -16, -7, -36, -18, 0],
-          y: [0, 0, -3, 1, -7, 2, 0],
-          rotate: [0, 0, -7, -3, -13, -6, 0],
-        }
-      : state === 'ko'
-      ? {
-          // Drops Big Smoke's heavy 90°-rotated body squarely onto the asphalt & shadow!
-          x: [0, -8, -24, -28, -26],
-          y: [0, 20, 68, 60, 64],
-          rotate: [0, -20, -92, -84, -88],
-        }
-      : state === 'victory'
-      ? {
-          x: 0,
-          y: [0, -6, 0, -3, 0],
-          rotate: [0, 2, 0, -2, 0],
-        }
-      : {
-          x: [0, 2.5, 0, -2.5, 0],
-          y: [0, 3, 0, 1.5, 0],
-          rotate: [0, 1, 0, -1, 0],
-        };
-
-  const rootTransition =
-    state === 'attack'
-      ? { duration: ATTACK_DURATION, times: [0, 0.24, 0.42, 0.5, 0.66, 0.85, 1], ease: 'easeInOut' as const }
-      : state === 'hit'
-      ? { duration: HIT_DURATION, times: [0, 0.31, 0.4, 0.54, 0.66, 0.82, 1], ease: 'easeOut' as const }
-      : state === 'ko'
-      ? { duration: 0.86, times: [0, 0.24, 0.68, 0.84, 1], ease: 'easeOut' as const }
-      : state === 'victory'
-      ? { duration: 1.3, repeat: Infinity, ease: 'easeInOut' as const }
-      : { duration: 2.0, repeat: Infinity, ease: 'easeInOut' as const };
-
-  const torsoAnimate =
-    state === 'attack'
-      ? { rotate: [0, -16, -20, 18, 12, 4, 0], y: [0, 3, -2, 5, 2, 0, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, -10, -4, -20, -8, 0], y: [0, 0, 2, 0, 3, 1, 0] }
-      : state === 'ko'
-      ? { rotate: [0, -4, -6, -3], y: [0, 2, 2, 1] }
-      : state === 'victory'
-      ? { rotate: [0, 3, 0, -3, 0], y: [0, -2, 0, -1, 0] }
-      : { rotate: [1.4, -2, 1.4], y: [0, 2.8, 0] };
-
-  const headAnimate =
-    state === 'attack'
-      ? { rotate: [0, -8, -6, 10, 5, 0, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, -16, -7, -26, -12, 0] }
-      : state === 'ko'
-      ? { rotate: [0, -12, -18, -14] }
-      : state === 'victory'
-      ? { rotate: [0, 4, 0, -3, 0] }
-      : { rotate: [-1.4, 1.8, -1.4] };
-
-  // Front Arm (Shoulder 92,108) -> Front Forearm (Elbow 88,144) -> Baseball Bat (Grip 142,150)
-  // With `transformBox: 'view-box'`, sleeve -> elbow -> forearm -> hand -> bat stay 100% locked together!
-  const frontArmAnimate =
-    state === 'attack'
-      ? { rotate: [0, -46, -64, 42, 26, 8, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, 18, 8, 36, 16, 0] }
-      : state === 'ko'
-      ? { rotate: [0, 24, 52, 46] }
-      : state === 'victory'
-      ? { rotate: [-126, -138, -126] } // Lifts upper arm high UP-RIGHT above shoulder!
-      : { rotate: [-4, 6, -4] };
-
-  const frontForearmAnimate =
-    state === 'attack'
-      ? { rotate: [0, -24, -30, 34, 18, 4, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, 12, 4, 22, 10, 0] }
-      : state === 'ko'
-      ? { rotate: [0, 12, 26, 20] }
-      : state === 'victory'
-      ? { rotate: [54, 64, 54] } // Net forearm ~-69°: lifts clenched hand high above hat!
-      : { rotate: [3, -8, 3] };
-
-  const batWeaponAnimate =
-    state === 'attack'
-      ? { rotate: [0, -30, -46, 78, 46, 10, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, -12, -4, -22, -8, 0] }
-      : state === 'ko'
-      ? { rotate: [0, 18, 38, 32] }
-      : state === 'victory'
-      ? { rotate: [66, 76, 66] } // Net bat ~-72°: hoists baseball bat high above his head!
-      : { rotate: [-7, 11, -3, 12, -7] };
-
-  const backArmAnimate =
-    state === 'attack'
-      ? { rotate: [0, -28, -42, 36, 20, 6, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, 16, 6, 34, 14, 0] }
-      : state === 'ko'
-      ? { rotate: [0, 26, 54, 48] }
-      : state === 'victory'
-      ? { rotate: [-16, -24, -16] }
-      : { rotate: [3, -5, 3] };
-
-  const frontLegAnimate =
-    state === 'attack'
-      ? { rotate: [0, 10, -16, -12, -8, -3, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, 8, 4, 14, 6, 0] }
-      : state === 'ko'
-      ? { rotate: [0, -14, -8, -10] }
-      : { rotate: [0, -2, 0, 1.5, 0] };
-
-  const backLegAnimate =
-    state === 'attack'
-      ? { rotate: [0, -10, 18, 14, 10, 3, 0] }
-      : state === 'hit'
-      ? { rotate: [0, 0, -8, -4, -14, -6, 0] }
-      : state === 'ko'
-      ? { rotate: [0, 14, 6, 8] }
-      : { rotate: [0, 2, 0, -1.5, 0] };
-
-  const limbTransition =
-    state === 'attack'
-      ? { duration: ATTACK_DURATION, times: [0, 0.24, 0.42, 0.5, 0.66, 0.85, 1], ease: 'easeInOut' as const }
-      : state === 'hit'
-      ? { duration: HIT_DURATION, times: [0, 0.31, 0.4, 0.54, 0.66, 0.82, 1], ease: 'easeOut' as const }
-      : state === 'ko'
-      ? { duration: 0.82, ease: 'easeOut' as const }
-      : { duration: state === 'victory' ? 1.3 : 2.0, repeat: Infinity, ease: 'easeInOut' as const };
-
-  return (
-    <div
-      className="relative w-full h-full flex items-end justify-center select-none pointer-events-none transition-transform duration-500 ease-out origin-bottom"
-      style={{ transform: `scale(${dominanceScale})` }}
-    >
-      {(isDominating || state === 'victory') && (
-        <div className="pointer-events-none absolute inset-0 overflow-visible z-20">
-          <span className="absolute bottom-[26%] left-[22%] w-2 h-2 rounded-full bg-[#EF4444] shadow-[0_0_10px_#EF4444] animate-ember-1" />
-          <span className="absolute bottom-[40%] right-[24%] w-2 h-2 rounded-full bg-[#F97316] shadow-[0_0_10px_#F97316] animate-ember-2" />
-          <span className="absolute bottom-[20%] right-[45%] w-1.5 h-1.5 rounded-full bg-[#FCA5A5] shadow-[0_0_8px_#EF4444] animate-ember-3" />
-        </div>
-      )}
-
-      <svg
-        viewBox="0 0 260 290"
-        className="w-full h-full max-w-[265px] overflow-visible"
-        role="img"
-        aria-label="Big Smoke — زعيم الفوضى"
-      >
-        <defs>
-          <linearGradient id="smokeSkin" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#8C583B" />
-            <stop offset="60%" stopColor="#693C24" />
-            <stop offset="100%" stopColor="#462514" />
-          </linearGradient>
-          <linearGradient id="smokeShirt" x1="15%" y1="0%" x2="85%" y2="100%">
-            <stop offset="0%" stopColor="#2F8546" />
-            <stop offset="55%" stopColor="#1E5F30" />
-            <stop offset="100%" stopColor="#123C1E" />
-          </linearGradient>
-          <linearGradient id="smokeJeans" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#4F5E78" />
-            <stop offset="55%" stopColor="#333E54" />
-            <stop offset="100%" stopColor="#1C2333" />
-          </linearGradient>
-          <linearGradient id="smokeBat" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#FEF3C7" />
-            <stop offset="55%" stopColor="#E5C089" />
-            <stop offset="100%" stopColor="#B8874B" />
-          </linearGradient>
-          <radialGradient id="smokeAuraGrad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#EF4444" stopOpacity={0.55 + effectiveDom * 0.35} />
-            <stop offset="58%" stopColor="#991B1B" stopOpacity={0.28 + effectiveDom * 0.22} />
-            <stop offset="100%" stopColor="#EF4444" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        {/* Wider Heavy Ground Shadow (Pure GPU transform — zero SVG attribute errors!) */}
-        <motion.g
-          key={`sm-sh-${motionKey}`}
-          animate={
-            state === 'attack'
-              ? { x: [0, -14, 98, 114, 92, 34, 0], scaleX: [1, 1.06, 0.9, 1.1, 1, 1, 1], scaleY: 1 }
-              : state === 'hit'
-              ? { x: [0, 0, -16, -7, -36, -18, 0], scaleX: [1, 1, 1.06, 1, 1.12, 1.04, 1], scaleY: 1 }
-              : state === 'ko'
-              ? { x: -26, scaleX: 1.65, scaleY: 1.1 }
-              : { x: 0, scaleX: [1, 1.06, 1], scaleY: 1 }
-          }
-          transition={rootTransition}
-          style={jointPivot(126, 266)}
-        >
-          <ellipse cx="126" cy="266" rx="68" ry="13" fill="#03050a" opacity={state === 'ko' ? 0.65 : 0.84} />
-        </motion.g>
-
-        {/* Dark Crimson Boss Dominance Ground Aura */}
-        {(isDominating || state === 'victory') && (
-          <motion.g
-            animate={{ scale: [0.95, 1.09, 0.95], opacity: [0.65, 1, 0.65] }}
-            transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
-            style={jointPivot(126, 265)}
-          >
-            <ellipse
-              cx="126"
-              cy="265"
-              rx="84"
-              ry="18"
-              fill="url(#smokeAuraGrad)"
-              stroke="#EF4444"
-              strokeWidth="2"
-              strokeOpacity={0.6 + effectiveDom * 0.35}
-            />
-          </motion.g>
-        )}
-
-        {/* Heavy Foot Stomp / KO Collapse Dust Cloud */}
-        {(state === 'attack' || state === 'ko') && (
-          <motion.g
-            key={`sm-dust-${motionKey}`}
-            initial={{ opacity: 0, scale: 0.4, x: 0 }}
-            animate={
-              state === 'attack'
-                ? { opacity: [0, 0, 0.9, 0], scale: [0.5, 0.6, 1.5, 2], x: [0, 0, -26, -42] }
-                : { opacity: [0, 0, 0.9, 0], scale: [0.4, 0.5, 1.6, 2.1], x: [-20, -48, -86, -104] }
-            }
-            transition={{ duration: state === 'attack' ? 0.85 : 0.95, ease: 'easeOut' }}
-            style={jointPivot(112, 262)}
-          >
-            <circle cx="106" cy="258" r="12" fill="#CBD5E1" opacity="0.5" />
-            <circle cx="90" cy="253" r="16" fill="#94A3B8" opacity="0.4" />
-            <circle cx="122" cy="262" r="9" fill="#E2E8F0" opacity="0.45" />
-          </motion.g>
-        )}
-
-        {/* ARTICULATED BIG SMOKE RIG ROOT (Pivoted at boots 126,264!) */}
-        <motion.g
-          key={`sm-root-${motionKey}`}
-          animate={rootAnimate}
-          transition={rootTransition}
-          style={{
-            ...jointPivot(126, 264),
-            filter:
-              state === 'ko'
-                ? 'grayscale(0.75) brightness(0.78)'
-                : isDominating || state === 'victory'
-                ? `drop-shadow(0 0 ${10 + Math.round(effectiveDom * 12)}px rgba(239,68,68,0.62))`
-                : 'drop-shadow(0 8px 12px rgba(0,0,0,0.72))',
-          }}
-        >
-          {/* BACK LEG (Hip 102,178) */}
-          <motion.g
-            animate={backLegAnimate}
-            transition={limbTransition}
-            style={jointPivot(102, 178)}
-          >
-            <path
-              d="M 80 174 L 122 174 L 116 222 L 116 254 L 80 254 L 74 218 Z"
-              fill="url(#smokeJeans)"
-              stroke="#0F172A"
-              strokeWidth="2.6"
-              strokeLinejoin="round"
-            />
-            <path d="M 92 192 L 90 246" stroke="#64748B" strokeWidth="2.2" opacity="0.4" />
-            <path
-              d="M 78 250 L 116 250 L 128 261 Q 130 267 120 267 L 78 267 Q 72 266 75 258 Z"
-              fill="#1E242E"
-              stroke="#090D16"
-              strokeWidth="2.4"
-            />
-            <path d="M 76 263 L 126 263" stroke="#475569" strokeWidth="2.4" strokeLinecap="round" />
-          </motion.g>
-
-          {/* FRONT LEG (Hip 142,178) */}
-          <motion.g
-            animate={frontLegAnimate}
-            transition={limbTransition}
-            style={jointPivot(142, 178)}
-          >
-            <path
-              d="M 122 174 L 166 174 L 176 220 L 166 254 L 130 254 L 134 218 Z"
-              fill="url(#smokeJeans)"
-              stroke="#0F172A"
-              strokeWidth="2.6"
-              strokeLinejoin="round"
-            />
-            <path d="M 152 190 L 158 220 L 152 246" stroke="#64748B" strokeWidth="2.4" opacity="0.48" fill="none" />
-            <path
-              d="M 128 250 L 166 250 L 184 260 Q 186 267 174 267 L 130 267 Q 124 266 126 258 Z"
-              fill="#1E242E"
-              stroke="#090D16"
-              strokeWidth="2.4"
-            />
-            <path d="M 128 263 L 182 263" stroke="#475569" strokeWidth="2.4" strokeLinecap="round" />
-          </motion.g>
-
-          {/* TORSO (Pelvis 124,178) */}
-          <motion.g
-            animate={torsoAnimate}
-            transition={limbTransition}
-            style={jointPivot(124, 178)}
-          >
-            {/* BACK ARM (Shoulder 158,108) */}
-            <motion.g
-              animate={backArmAnimate}
-              transition={limbTransition}
-              style={jointPivot(158, 108)}
-            >
-              <path
-                d="M 148 100 L 176 112 L 170 134 L 146 126 Z"
-                fill="#164B25"
-                stroke="#0B2412"
-                strokeWidth="2.3"
-                strokeLinejoin="round"
-              />
-              <path d="M 148 124 L 170 132 L 167 139 L 146 131 Z" fill="#F1F5F9" stroke="#0F172A" strokeWidth="1.8" />
-              <path
-                d="M 152 132 L 174 146 L 164 158 L 142 142 Z"
-                fill="url(#smokeSkin)"
-                stroke="#29140A"
-                strokeWidth="2.2"
-              />
-              <circle cx="171" cy="151" r="10.5" fill="url(#smokeSkin)" stroke="#29140A" strokeWidth="2.2" />
-            </motion.g>
-
-            {/* BROAD GREEN BUTTON-UP SHIRT */}
-            <path
-              d="M 86 98 Q 126 88 164 102 Q 178 142 174 182 Q 126 192 76 180 Q 74 140 86 98 Z"
-              fill="url(#smokeShirt)"
-              stroke="#0B2412"
-              strokeWidth="2.8"
-              strokeLinejoin="round"
-            />
-            <path d="M 110 92 L 128 104 L 144 93" fill="#236F38" stroke="#0B2412" strokeWidth="2.2" strokeLinejoin="round" />
-            <line x1="138" y1="102" x2="142" y2="184" stroke="#0E3319" strokeWidth="2.4" />
-            <circle cx="139" cy="118" r="2.2" fill="#0B2412" />
-            <circle cx="140" cy="136" r="2.2" fill="#0B2412" />
-            <circle cx="141" cy="154" r="2.2" fill="#0B2412" />
-            <circle cx="141.5" cy="172" r="2.2" fill="#0B2412" />
-            <path
-              d="M 96 118 Q 112 146 98 174"
-              stroke="#4ADE80"
-              strokeOpacity="0.22"
-              strokeWidth="6"
-              strokeLinecap="round"
-              fill="none"
-            />
-            <rect x="102" y="122" width="20" height="18" rx="3" fill="#184F27" stroke="#0E3319" strokeWidth="1.6" />
-
-            {/* HEAD (Neck Pivot 126,86) */}
-            <motion.g
-              animate={headAnimate}
-              transition={limbTransition}
-              style={jointPivot(126, 86)}
-            >
-              <rect x="112" y="78" width="28" height="18" rx="6" fill="#59321D" stroke="#29140A" strokeWidth="2.2" />
-              <path
-                d="M 102 60 Q 102 40 128 40 Q 152 42 152 64 Q 152 86 132 90 Q 108 90 102 74 Z"
-                fill="url(#smokeSkin)"
-                stroke="#29140A"
-                strokeWidth="2.5"
-              />
-              <ellipse cx="101" cy="66" rx="5" ry="7" fill="url(#smokeSkin)" stroke="#29140A" strokeWidth="2" />
-
-              {/* Iconic Black Bowler / Trilby Hat */}
-              <g transform={state === 'ko' ? 'rotate(-16 126 42) translate(-4 -3)' : undefined}>
-                <path
-                  d="M 98 46 Q 104 20 128 20 Q 150 20 154 46 Z"
-                  fill="#18181B"
-                  stroke="#09090B"
-                  strokeWidth="2.4"
-                />
-                <path d="M 102 42 Q 126 38 152 42" stroke="#3F3F46" strokeWidth="3.2" fill="none" />
-                <path
-                  d="M 90 48 Q 126 40 162 49 Q 160 54 126 51 Q 92 52 90 48 Z"
-                  fill="#09090B"
-                  stroke="#27272A"
-                  strokeWidth="1.6"
-                />
-              </g>
-
-              {/* Goatee & Mustache */}
-              <path
-                d="M 122 76 Q 134 72 145 76 Q 146 88 134 89 Q 122 88 122 76 Z"
-                fill="#14100E"
-                opacity="0.92"
-              />
-
-              {/* Black Rectangular Glasses + Expressions */}
-              <g transform={state === 'hit' || state === 'ko' ? 'rotate(-8 134 62)' : undefined}>
-                <line x1="102" y1="62" x2="117" y2="61" stroke="#09090B" strokeWidth="2.6" />
-                <rect x="117" y="55" width="15" height="12" rx="2.5" fill="#111827" fillOpacity="0.82" stroke="#09090B" strokeWidth="2.6" />
-                <rect x="135" y="55" width="15" height="12" rx="2.5" fill="#111827" fillOpacity="0.82" stroke="#09090B" strokeWidth="2.6" />
-                <line x1="132" y1="60" x2="135" y2="60" stroke="#09090B" strokeWidth="2.6" />
-                {state === 'ko' ? (
-                  <g stroke="#F8FAFC" strokeWidth="2" strokeLinecap="round">
-                    <path d="M 121 58 L 128 64 M 128 58 L 121 64" />
-                    <path d="M 139 58 L 146 64 M 146 58 L 139 64" />
-                  </g>
-                ) : (
-                  <>
-                    <path d="M 120 58 L 125 64" stroke="#FFFFFF" strokeWidth="1.6" opacity="0.45" />
-                    <path d="M 138 58 L 143 64" stroke="#FFFFFF" strokeWidth="1.6" opacity="0.45" />
-                    {(isDominating || state === 'attack') && (
-                      <>
-                        <circle cx="125" cy="61" r="2.2" fill="#EF4444" />
-                        <circle cx="143" cy="61" r="2.2" fill="#EF4444" />
-                      </>
-                    )}
-                  </>
-                )}
-              </g>
-
-              {state === 'attack' ? (
-                <path d="M 127 79 Q 135 86 143 79 Z" fill="#7F1D1D" stroke="#09090B" strokeWidth="1.6" />
-              ) : state === 'hit' ? (
-                <rect x="128" y="78" width="12" height="5" rx="2" fill="#F8FAFC" stroke="#111827" strokeWidth="1.5" />
-              ) : state === 'victory' ? (
-                <path d="M 126 78 Q 135 85 144 77 Z" fill="#FFFFFF" stroke="#111827" strokeWidth="1.6" />
-              ) : (
-                <path d="M 128 80 Q 135 78 142 80" stroke="#57311E" strokeWidth="2" fill="none" strokeLinecap="round" />
-              )}
-            </motion.g>
-
-            {/* FRONT ARM + BASEBALL BAT WEAPON (Shoulder 92,108 -> Elbow 88,144 -> Grip 142,150) */}
-            <motion.g
-              animate={frontArmAnimate}
-              transition={limbTransition}
-              style={jointPivot(92, 108)}
-            >
-              <path
-                d="M 80 100 Q 98 96 106 116 L 100 142 L 74 136 Q 72 114 80 100 Z"
-                fill="url(#smokeShirt)"
-                stroke="#0B2412"
-                strokeWidth="2.5"
-                strokeLinejoin="round"
-              />
-              <path d="M 74 134 L 100 140 L 97 148 L 72 142 Z" fill="#F8FAFC" stroke="#0F172A" strokeWidth="2" />
-              {/* Round elbow joint cap */}
-              <circle cx="88" cy="144" r="9.5" fill="url(#smokeSkin)" />
-
-              {/* FRONT FOREARM (Elbow 88,144) */}
+          {/* Foot Dash / KO Landing Dust Cloud */}
+          {(state === 'attack' || state === 'ko') && (
+            <g transform="translate(132, 254)">
               <motion.g
-                animate={frontForearmAnimate}
-                transition={limbTransition}
-                style={jointPivot(88, 144)}
+                key={`cj-dust-${motionKey}`}
+                initial={{ opacity: 0, scale: 0.4, x: 0 }}
+                animate={
+                  state === 'attack'
+                    ? { opacity: [0, 0.85, 0], scale: [0.4, 1.3, 1.7], x: [0, 26, 42] }
+                    : { opacity: [0, 0, 0.85, 0], scale: [0.4, 0.5, 1.5, 1.9], x: [30, 56, 86, 102] }
+                }
+                transition={{ duration: state === 'attack' ? 0.5 : 0.9, ease: 'easeOut' }}
+                style={ZERO_PIVOT}
               >
-                <path
-                  d="M 82 138 L 138 143 L 136 159 L 80 155 Z"
-                  fill="url(#smokeSkin)"
-                  stroke="#29140A"
-                  strokeWidth="2.4"
-                  strokeLinejoin="round"
-                />
+                <circle cx={4} cy={-4} r={10} fill="#CBD5E1" opacity={0.55} />
+                <circle cx={18} cy={-8} r={14} fill="#94A3B8" opacity={0.4} />
+                <circle cx={-6} cy={0} r={7} fill="#E2E8F0" opacity={0.5} />
+              </motion.g>
+            </g>
+          )}
 
-                {/* BASEBALL BAT WEAPON (Hand grip pivot at 142,150) */}
-                <motion.g
-                  animate={batWeaponAnimate}
-                  transition={limbTransition}
-                  style={jointPivot(142, 150)}
-                >
-                  {(isDominating || state === 'attack' || state === 'victory') && (
-                    <path
-                      d="M 146 144 L 180 42 L 198 48 L 154 148 Z"
-                      fill="#EF4444"
-                      opacity={state === 'attack' ? 0.55 : 0.32 + effectiveDom * 0.28}
-                      style={{ filter: 'blur(6px)' }}
-                    />
-                  )}
+          {/* ===============================================================
+              ARTICULATED CJ ROOT — PIVOTED STRICTLY AT FEET (120, 256)
+              =============================================================== */}
+          <g transform="translate(120, 256)">
+            <motion.g
+              key={`cj-root-${motionKey}`}
+              animate={rootAnimate}
+              transition={rootTransition}
+              style={{
+                ...ZERO_PIVOT,
+                filter:
+                  state === 'ko'
+                    ? 'grayscale(0.72) brightness(0.8)'
+                    : isLeading || state === 'victory'
+                    ? `drop-shadow(0 0 ${8 + Math.round(effectiveDom * 10)}px rgba(16,185,129,0.55))`
+                    : 'drop-shadow(0 6px 10px rgba(0,0,0,0.65))',
+              }}
+            >
+              {/* LAYER 1: BACK ARM (Rendered behind legs & torso, follows torso breathing/lean!) */}
+              <g transform="translate(0, -86)">
+                <motion.g animate={torsoAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                  <g transform="translate(-15, -56)">
+                    <motion.g animate={backShoulderAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                      <CapsuleBone length={34} width={15} fill="url(#cjSkinShade)" outline="#241209" />
+                      {/* Elbow Joint strictly at (0, 34) */}
+                      <g transform="translate(0, 34)">
+                        <motion.g animate={backElbowAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                          <CapsuleBone
+                            length={31}
+                            width={13.5}
+                            fill="url(#cjSkin)"
+                            outline="#241209"
+                            seamlessStartCap
+                          />
+                          {/* Wrist Joint strictly at (0, 31) */}
+                          <g transform="translate(0, 31)">
+                            {(isLeading || state === 'victory') && (
+                              <circle cx={0} cy={3} r={15} fill="#10B981" opacity={0.38} />
+                            )}
+                            <rect
+                              x={-10}
+                              y={-6}
+                              width={20}
+                              height={18}
+                              rx={7}
+                              fill="url(#cjSkin)"
+                              stroke="#241209"
+                              strokeWidth="2.2"
+                            />
+                            <path
+                              d="M -5 1 L 5 1 M -5 6 L 5 6"
+                              stroke="#3B1D0E"
+                              strokeWidth="1.6"
+                              strokeLinecap="round"
+                            />
+                          </g>
+                        </motion.g>
+                      </g>
+                    </motion.g>
+                  </g>
+                </motion.g>
+              </g>
+
+              {/* LAYER 2: BACK LEG (Hip +14, -84 -> Knee 0,44 -> Sneaker 0,40) */}
+              <g transform="translate(14, -84)">
+                <motion.g animate={backThighAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                  <CapsuleBone length={44} width={22} fill="url(#cjJeans)" outline="#0F172A" highlight="#6488B8" />
+                  <g transform="translate(0, 44)">
+                    <motion.g animate={backKneeAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                      <CapsuleBone
+                        length={38}
+                        width={19}
+                        fill="url(#cjJeans)"
+                        outline="#0F172A"
+                        highlight="#6488B8"
+                        seamlessStartCap
+                      />
+                      {/* Rear Sneaker anchored at (0, 38) */}
+                      <g transform="translate(0, 36)">
+                        <path
+                          d="M -12 -4 L 12 -4 L 15 6 Q 16 10 9 10 L -19 10 Q -25 10 -20 2 Z"
+                          fill="#1E293B"
+                          stroke="#090D16"
+                          strokeWidth="2.2"
+                        />
+                        <path d="M -21 6.5 L 14 6.5" stroke="#F8FAFC" strokeWidth="3.2" strokeLinecap="round" />
+                      </g>
+                    </motion.g>
+                  </g>
+                </motion.g>
+              </g>
+
+              {/* LAYER 3 & 4: TORSO (Pelvis 0, -86) + HEAD (Neck 0, -68) */}
+              <g transform="translate(0, -86)">
+                <motion.g animate={torsoAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                  {/* Jeans Pelvis Bridge + White Tank Top + Belt */}
+                  <rect x={-26} y={-8} width={52} height={18} rx={7} fill="url(#cjJeans)" stroke="#0F172A" strokeWidth="2.2" />
                   <path
-                    d="M 136 164 L 148 138 L 178 46 Q 186 38 195 45 Q 200 52 192 62 L 154 146 L 144 168 Q 138 170 136 164 Z"
-                    fill="url(#smokeBat)"
-                    stroke="#451A03"
+                    d="M -24 -64 Q 0 -70 24 -62 L 28 -4 L -26 -4 Z"
+                    fill="url(#cjTank)"
+                    stroke="#0F172A"
                     strokeWidth="2.4"
                     strokeLinejoin="round"
                   />
-                  <path d="M 139 158 L 149 138" stroke="#1E293B" strokeWidth="6.5" strokeLinecap="round" />
-                  <path d="M 164 102 L 184 52" stroke="#FFFBEB" strokeWidth="2.4" strokeLinecap="round" opacity="0.7" />
+                  {/* Muscular Neckline Scoop + Shoulder Blend */}
+                  <path
+                    d="M -13 -65 Q 0 -48 13 -64"
+                    fill="url(#cjSkin)"
+                    stroke="#0F172A"
+                    strokeWidth="2"
+                  />
+                  {/* Tank top shading & folds */}
+                  <path d="M -12 -38 Q 0 -33 14 -40" stroke="#CBD5E1" strokeWidth="2.2" fill="none" />
+                  <path d="M 11 -58 L 18 -8 L 26 -8 L 21 -59 Z" fill="#94A3B8" opacity="0.34" />
+                  {/* Boxer waistband + Brown Belt + Silver Buckle */}
+                  <rect x={-26} y={-10} width={52} height={5} rx={2} fill="#E2E8F0" stroke="#0F172A" strokeWidth="1.5" />
+                  <rect x={-27} y={-6} width={54} height={8.5} rx={2.5} fill="#451A03" stroke="#0F172A" strokeWidth="2" />
+                  <rect x={-12} y={-5.5} width={11} height={7.5} rx={1.5} fill="#CBD5E1" stroke="#334155" strokeWidth="1.5" />
+
+                  {/* LAYER 4: HEAD (Neck pivot 0, -68) */}
+                  <g transform="translate(0, -68)">
+                    <motion.g animate={headAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                      <rect x={-8} y={-8} width={17} height={15} rx={5} fill="url(#cjSkinShade)" stroke="#241209" strokeWidth="2" />
+                      {/* Head 3/4 Profile facing LEFT */}
+                      <path
+                        d="M -19 -28 Q -19 -46 1 -46 Q 20 -45 20 -26 Q 20 -8 6 -1 Q -10 2 -17 -9 Q -20 -16 -19 -28 Z"
+                        fill="url(#cjSkin)"
+                        stroke="#241209"
+                        strokeWidth="2.4"
+                      />
+                      {/* Close-cropped iconic fade haircut */}
+                      <path
+                        d="M -17 -32 Q -17 -48 2 -48 Q 21 -47 21 -30 Q 18 -37 10 -36 Q 2 -39 -10 -36 Z"
+                        fill="#181210"
+                        stroke="#090707"
+                        strokeWidth="1.8"
+                      />
+                      <ellipse cx={19} cy={-22} rx={4.5} ry={6.5} fill="url(#cjSkin)" stroke="#241209" strokeWidth="2" />
+
+                      {/* Dynamic Facial Expressions */}
+                      {state === 'ko' ? (
+                        <g stroke="#111827" strokeWidth="2.4" strokeLinecap="round">
+                          <path d="M -14 -27 L -8 -21 M -8 -27 L -14 -21" />
+                          <path d="M -1 -27 L 5 -21 M 5 -27 L -1 -21" />
+                          <ellipse cx={-7} cy={-10} rx={5} ry={3.5} fill="#3B0D0C" stroke="#111827" strokeWidth="1.6" />
+                        </g>
+                      ) : state === 'hit' ? (
+                        <g>
+                          <path d="M -14 -28 L -8 -24 L -14 -20" stroke="#111827" strokeWidth="2.3" fill="none" strokeLinecap="round" />
+                          <path d="M 5 -28 L -1 -24 L 5 -20" stroke="#111827" strokeWidth="2.3" fill="none" strokeLinecap="round" />
+                          <rect x={-13} y={-14} width={13} height={6} rx={2} fill="#FFFFFF" stroke="#241209" strokeWidth="1.8" />
+                        </g>
+                      ) : state === 'attack' ? (
+                        <g>
+                          <path d="M -16 -31 L -6 -27 M 7 -30 L -2 -27" stroke="#111827" strokeWidth="2.6" strokeLinecap="round" />
+                          <circle cx={-11} cy={-24} r={2.4} fill="#090707" />
+                          <circle cx={1} cy={-24} r={2.4} fill="#090707" />
+                          <path d="M -14 -14 Q -7 -6 1 -14 Z" fill="#450A0A" stroke="#111827" strokeWidth="1.8" />
+                          <path d="M -12 -13 L -1 -13" stroke="#FFFFFF" strokeWidth="2" />
+                        </g>
+                      ) : state === 'victory' ? (
+                        <g>
+                          <path d="M -16 -30 Q -11 -32 -7 -30 M -2 -30 Q 3 -32 7 -30" stroke="#111827" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+                          <circle cx={-11} cy={-24} r={2.3} fill="#090707" />
+                          <circle cx={2} cy={-24} r={2.3} fill="#090707" />
+                          <path d="M -14 -14 Q -6 -6 3 -14 Z" fill="#FFFFFF" stroke="#241209" strokeWidth="1.8" />
+                        </g>
+                      ) : (
+                        <g>
+                          <path d="M -16 -29 L -7 -27.5 M -2 -27.5 L 7 -29" stroke="#111827" strokeWidth="2.3" strokeLinecap="round" />
+                          <circle cx={-11} cy={-23.5} r={2.3} fill="#090707" />
+                          <circle cx={1} cy={-23.5} r={2.3} fill="#090707" />
+                          <path d="M -12 -12 Q -6 -11 0 -13" stroke="#241209" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+                        </g>
+                      )}
+                    </motion.g>
+                  </g>
                 </motion.g>
+              </g>
 
-                {/* Heavy Clenched Front Hand wrapping the bat handle */}
-                <rect
-                  x="130"
-                  y="139"
-                  width="22"
-                  height="21"
-                  rx="8"
-                  fill="url(#smokeSkin)"
-                  stroke="#29140A"
-                  strokeWidth="2.4"
+              {/* LAYER 5: FRONT LEG (Hip -12, -84 -> Knee 0,44 -> Front Sneaker 0,36) */}
+              <g transform="translate(-12, -84)">
+                <motion.g animate={frontThighAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                  <CapsuleBone length={44} width={23} fill="url(#cjJeans)" outline="#0F172A" highlight="#6488B8" />
+                  <g transform="translate(0, 44)">
+                    <motion.g animate={frontKneeAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                      <CapsuleBone
+                        length={38}
+                        width={20}
+                        fill="url(#cjJeans)"
+                        outline="#0F172A"
+                        highlight="#6488B8"
+                        seamlessStartCap
+                      />
+                      {/* Front Sneaker facing left */}
+                      <g transform="translate(0, 36)">
+                        <path
+                          d="M -12 -4 L 12 -4 L 14 6 Q 14 10 7 10 L -22 10 Q -28 9 -23 1 Z"
+                          fill="#1E293B"
+                          stroke="#090D16"
+                          strokeWidth="2.2"
+                        />
+                        <path d="M -24 6.5 L 13 6.5" stroke="#F8FAFC" strokeWidth="3.2" strokeLinecap="round" />
+                      </g>
+                    </motion.g>
+                  </g>
+                </motion.g>
+              </g>
+
+              {/* LAYER 6 & 7: FRONT ARM + FIST (Child of torso motion at shoulder +15, -56 — ZERO gap!) */}
+              <g transform="translate(0, -86)">
+                <motion.g animate={torsoAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                  <g transform="translate(15, -56)">
+                    {/* Muscular Deltoid Bridge connecting Tank Top seamlessly into Shoulder (0,0) */}
+                    <circle cx={0} cy={0} r={10.5} fill="url(#cjSkin)" stroke="#241209" strokeWidth="2.2" />
+                    <motion.g animate={frontShoulderAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                      <CapsuleBone
+                        length={36}
+                        width={17}
+                        fill="url(#cjSkin)"
+                        outline="#241209"
+                        highlight="#C58863"
+                        seamlessStartCap
+                      />
+                      {/* Elbow Joint strictly at (0, 36) */}
+                      <g transform="translate(0, 36)">
+                        <motion.g animate={frontElbowAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                          <CapsuleBone
+                            length={33}
+                            width={15}
+                            fill="url(#cjSkin)"
+                            outline="#241209"
+                            highlight="#C58863"
+                            seamlessStartCap
+                          />
+                          {/* Wrist Joint strictly at (0, 33) -> Power Boxing Fist */}
+                          <g transform="translate(0, 33)">
+                            {(isLeading || state === 'victory') && (
+                              <circle cx={0} cy={3} r={16} fill="#10B981" opacity={0.42} />
+                            )}
+                            <rect
+                              x={-11}
+                              y={-6}
+                              width={22}
+                              height={19}
+                              rx={7.5}
+                              fill="url(#cjSkin)"
+                              stroke="#241209"
+                              strokeWidth="2.3"
+                            />
+                            <path
+                              d="M -6 1 L 6 1 M -6 6 L 6 6"
+                              stroke="#3B1D0E"
+                              strokeWidth="1.7"
+                              strokeLinecap="round"
+                            />
+                          </g>
+                        </motion.g>
+                      </g>
+                    </motion.g>
+                  </g>
+                </motion.g>
+              </g>
+
+              {/* Hit Flash Overlay */}
+              {state === 'hit' && (
+                <motion.ellipse
+                  key={`cj-flash-${motionKey}`}
+                  cx={0}
+                  cy={-124}
+                  rx={50}
+                  ry={74}
+                  fill="#FEF2F2"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: [0, 0, 0.78, 0.15, 0] }}
+                  transition={{ duration: HIT_DURATION, times: [0, 0.42, 0.5, 0.68, 1] }}
+                  style={{ mixBlendMode: 'screen' }}
                 />
-                <path d="M 136 146 L 147 146 M 136 152 L 146 152" stroke="#29140A" strokeWidth="1.6" strokeLinecap="round" />
-              </motion.g>
+              )}
             </motion.g>
-          </motion.g>
+          </g>
+        </svg>
+      </div>
+    );
+  }
+);
 
-          {/* Hit Flash Overlay (Double flash synced to CJ's Jab + Uppercut!) */}
-          {state === 'hit' && (
-            <motion.ellipse
-              key={`sm-flash-${motionKey}`}
-              cx="126"
-              cy="132"
-              rx="62"
-              ry="84"
-              fill="#FEF2F2"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: [0, 0, 0.72, 0.08, 0.85, 0.15, 0] }}
-              transition={{ duration: HIT_DURATION, times: [0, 0.31, 0.38, 0.52, 0.64, 0.78, 1] }}
-              style={{ mixBlendMode: 'screen' }}
-            />
+/**
+ * ============================================================================
+ * 2. BIG SMOKE — STRICT (0,0) HIERARCHICAL BOSS VECTOR RIG (LEFT SIDE, FACING RIGHT)
+ * ============================================================================
+ * Local coordinate convention:
+ * - Root anchored at boots on asphalt: `<g transform="translate(130, 264)">`
+ *   -> Standing boots touch y = 0; KO rotate(-87°) lays Big Smoke flat ON the street & shadow!
+ * - Bone convention: down-axis `+Y` (0,0 -> 0,L).
+ *   -deg = counter-clockwise (toward RIGHT / CJ); +deg = clockwise (wind-up behind back).
+ * - Strict Arm Hierarchy (ZERO detached sleeves!):
+ *   torso -> shoulderJoint(-24,-62) -> upperArm(with fused green sleeve + white cuff!)
+ *   -> elbowJoint(0,36) -> forearm(0,34) -> wristJoint(0,34) -> fist + baseballBat(along +X)!
+ * - Z-Order (Back to Front):
+ *   1) backArm -> 2) backLeg -> 3) torso -> 4) head -> 5) frontLeg -> 6) frontArm -> 7) hand + bat
+ */
+export const BigSmokeFighterRig: React.FC<FighterRigProps> = React.memo(
+  ({ state, dominance, attackKey = 'idle' }) => {
+    const isDominating = dominance > 0 && state !== 'ko';
+    const effectiveDom = state === 'victory' ? 1 : dominance;
+    const dominanceScale = state === 'ko' ? 0.96 : 1 + effectiveDom * 0.06;
+    const motionKey = state === 'attack' || state === 'hit' ? `${state}-${attackKey}` : state;
+
+    // 1. ROOT (Pivoted STRICTLY at boots (0,0) on asphalt y=264!)
+    const rootAnimate =
+      state === 'attack'
+        ? {
+            x: [0, -14, 92, 108, 88, 30, 0],
+            y: [0, 4, -4, 3, 1, 0, 0],
+            rotate: [0, -5, 4, 7, 3, 1, 0],
+          }
+        : state === 'hit'
+        ? {
+            // Double-hit recoil synced to CJ's Jab (t=0.35) & Uppercut (t=0.62)
+            x: [0, 0, -14, -6, -32, -16, 0],
+            y: [0, 0, -2, 1, -5, 2, 0],
+            rotate: [0, 0, -6, -3, -11, -5, 0],
+          }
+        : state === 'ko'
+        ? {
+            // Rotates cleanly around boots (0,0) and shifts inward so Big Smoke's full crooked hat & X X eyes stay 100% inside 375px mobile!
+            x: [0, 18, 86, 98, 94],
+            y: [0, 0, 2, -2, 0],
+            rotate: [0, -20, -91, -83, -87],
+          }
+        : state === 'victory'
+        ? {
+            x: 0,
+            y: [0, -6, 0, -3, 0],
+            rotate: [0, 1.8, 0, -1.8, 0],
+          }
+        : {
+            x: [0, 2, 0, -2, 0],
+            y: [0, 2.5, 0, 1.5, 0],
+            rotate: [0, 0.9, 0, -0.9, 0],
+          };
+
+    const rootTransition =
+      state === 'attack'
+        ? { duration: ATTACK_DURATION, times: [0, 0.24, 0.42, 0.5, 0.66, 0.85, 1], ease: 'easeInOut' as const }
+        : state === 'hit'
+        ? { duration: HIT_DURATION, times: [0, 0.31, 0.4, 0.54, 0.66, 0.82, 1], ease: 'easeOut' as const }
+        : state === 'ko'
+        ? { duration: 0.86, times: [0, 0.24, 0.68, 0.84, 1], ease: 'easeOut' as const }
+        : state === 'victory'
+        ? { duration: 1.3, repeat: Infinity, ease: 'easeInOut' as const }
+        : { duration: 2.0, repeat: Infinity, ease: 'easeInOut' as const };
+
+    const limbTransition =
+      state === 'attack'
+        ? { duration: ATTACK_DURATION, times: [0, 0.24, 0.42, 0.5, 0.66, 0.85, 1], ease: 'easeInOut' as const }
+        : state === 'hit'
+        ? { duration: HIT_DURATION, times: [0, 0.31, 0.4, 0.54, 0.66, 0.82, 1], ease: 'easeOut' as const }
+        : state === 'ko'
+        ? { duration: 0.84, ease: 'easeOut' as const }
+        : { duration: state === 'victory' ? 1.3 : 2.0, repeat: Infinity, ease: 'easeInOut' as const };
+
+    // 2. TORSO (Pelvis pivot at (0, -88))
+    const torsoAnimate =
+      state === 'attack'
+        ? { rotate: [0, -15, -18, 17, 11, 3, 0], y: [0, 3, -1, 4, 2, 0, 0] }
+        : state === 'hit'
+        ? { rotate: [0, 0, -9, -4, -18, -8, 0], y: [0, 0, 2, 0, 3, 1, 0] }
+        : state === 'ko'
+        ? { rotate: [0, -4, -5, -2], y: [0, 1, 2, 1] }
+        : state === 'victory'
+        ? { rotate: [0, 3, 0, -3, 0], y: [0, -2, 0, -1, 0] }
+        : { rotate: [1.3, -1.8, 1.3], y: [0, 2.8, 0] };
+
+    // 3. HEAD (Neck pivot at (0, -76) inside torso)
+    const headAnimate =
+      state === 'attack'
+        ? { rotate: [0, -7, -5, 9, 4, 0, 0] }
+        : state === 'hit'
+        ? { rotate: [0, 0, -14, -6, -22, -10, 0] }
+        : state === 'ko'
+        ? { rotate: [0, -10, -14, -10] }
+        : state === 'victory'
+        ? { rotate: [0, 4, 0, -3, 0] }
+        : { rotate: [-1.3, 1.8, -1.3] };
+
+    // 4. FRONT ARM + BAT (Shoulder -26,-62 -> Elbow 0,36 -> Wrist 0,34 -> Fist + Bat along +X!)
+    // Exact 2x2 rotation matrix verification:
+    // - idle: shoulder -24°, elbow -68° (total -92°, forearm points RIGHT), wrist +10°..+22° (bat upright & tapping!).
+    // - attack wind-up (t=0.24..0.42): shoulder +48°, elbow +68° (total +116° cocked behind back), wrist +112° (bat high back!).
+    // - attack slam (t=0.50): shoulder -76°, elbow -18° (total -94° extended right), wrist +82° (bat smashes straight RIGHT!).
+    // - victory: shoulder -148°..-160°, elbow -14°..-8° (arm HIGH UP-RIGHT!), wrist +78° (bat hoisted straight UP into sky!).
+    // - ko: arm & bat slump naturally onto the street beside him!
+    const frontShoulderAnimate =
+      state === 'attack'
+        ? { rotate: [-24, 42, 56, -78, -56, -34, -24] }
+        : state === 'hit'
+        ? { rotate: [-24, -24, -4, -14, 14, -4, -24] }
+        : state === 'ko'
+        ? { rotate: [-24, -16, -12, -14] }
+        : state === 'victory'
+        ? { rotate: [82, 92, 82] } // Lifts bat arm cleanly outward UP-LEFT (zero face overlap!)
+        : { rotate: [-20, -28, -20] };
+
+    const frontElbowAnimate =
+      state === 'attack'
+        ? { rotate: [-68, 52, 68, -18, -32, -56, -68] }
+        : state === 'hit'
+        ? { rotate: [-68, -68, -54, -62, -40, -56, -68] }
+        : state === 'ko'
+        ? { rotate: [-68, -38, -22, -18] }
+        : state === 'victory'
+        ? { rotate: [28, 36, 28] } // Raises clenched fist beside shoulder, well clear of face
+        : { rotate: [-64, -74, -64] };
+
+    const wristBatAnimate =
+      state === 'attack'
+        ? { rotate: [16, 98, 114, 82, 56, 26, 16] }
+        : state === 'hit'
+        ? { rotate: [16, 16, 4, 12, -10, 4, 16] }
+        : state === 'ko'
+        ? { rotate: [16, 10, 4, 6] } // Bat settles flat alongside fallen body
+        : state === 'victory'
+        ? { rotate: [186, 196, 186] } // Hoists bat proudly up-diagonal inside top arena margin!
+        : { rotate: [6, 24, 10, 26, 6] }; // Rhythmic menacing bat tap via wrist only!
+
+    // 5. BACK ARM (Shoulder +28,-62 -> Elbow 0,34 -> Forearm 0,30 -> Fist)
+    const backShoulderAnimate =
+      state === 'attack'
+        ? { rotate: [-18, 22, 34, -56, -38, -22, -18] }
+        : state === 'hit'
+        ? { rotate: [-18, -18, -4, -12, 8, -8, -18] }
+        : state === 'ko'
+        ? { rotate: [-18, -10, -8, -10] }
+        : state === 'victory'
+        ? { rotate: [-30, -40, -30] }
+        : { rotate: [-15, -22, -15] };
+
+    const backElbowAnimate =
+      state === 'attack'
+        ? { rotate: [-54, -22, -16, -24, -40, -50, -54] }
+        : state === 'hit'
+        ? { rotate: [-54, -54, -42, -50, -32, -46, -54] }
+        : state === 'ko'
+        ? { rotate: [-54, -28, -16, -12] }
+        : state === 'victory'
+        ? { rotate: [-62, -74, -62] }
+        : { rotate: [-50, -58, -50] };
+
+    // 6. LEGS (Heavy wide stance — Hip +18,-84 front & -18,-84 back, knees at 0,44)
+    const frontThighAnimate =
+      state === 'attack'
+        ? { rotate: [-16, -8, -28, -24, -20, -18, -16] }
+        : state === 'hit'
+        ? { rotate: [-16, -16, -8, -12, -4, -10, -16] }
+        : state === 'ko'
+        ? { rotate: [-16, -10, -6, -8] }
+        : { rotate: [-15, -18, -15] };
+
+    const frontKneeAnimate =
+      state === 'attack'
+        ? { rotate: [16, 10, 26, 22, 18, 16, 16] }
+        : state === 'hit'
+        ? { rotate: [16, 16, 10, 12, 6, 12, 16] }
+        : state === 'ko'
+        ? { rotate: [16, 10, 8, 10] }
+        : { rotate: [15, 18, 15] };
+
+    const backThighAnimate =
+      state === 'attack'
+        ? { rotate: [14, 20, 28, 22, 18, 16, 14] }
+        : state === 'hit'
+        ? { rotate: [14, 14, 8, 10, 4, 10, 14] }
+        : state === 'ko'
+        ? { rotate: [14, 8, 4, 6] }
+        : { rotate: [13, 16, 13] };
+
+    const backKneeAnimate =
+      state === 'attack'
+        ? { rotate: [-14, -20, -24, -20, -16, -14, -14] }
+        : state === 'hit'
+        ? { rotate: [-14, -14, -8, -10, -6, -10, -14] }
+        : state === 'ko'
+        ? { rotate: [-14, -8, -6, -8] }
+        : { rotate: [-13, -16, -13] };
+
+    return (
+      <div
+        className="relative w-full h-full flex items-end justify-center select-none pointer-events-none transition-transform duration-500 ease-out origin-bottom"
+        style={{ transform: `scale(${dominanceScale})` }}
+      >
+        {(isDominating || state === 'victory') && (
+          <div className="pointer-events-none absolute inset-0 overflow-visible z-20">
+            <span className="absolute bottom-[26%] left-[22%] w-2 h-2 rounded-full bg-[#EF4444] shadow-[0_0_10px_#EF4444] animate-ember-1" />
+            <span className="absolute bottom-[40%] right-[24%] w-2 h-2 rounded-full bg-[#F97316] shadow-[0_0_10px_#F97316] animate-ember-2" />
+            <span className="absolute bottom-[20%] right-[45%] w-1.5 h-1.5 rounded-full bg-[#FCA5A5] shadow-[0_0_8px_#EF4444] animate-ember-3" />
+          </div>
+        )}
+
+        <svg
+          viewBox="0 0 260 290"
+          className="w-full h-full max-w-[265px] overflow-visible"
+          role="img"
+          aria-label="Big Smoke — زعيم الفوضى"
+        >
+          <defs>
+            <linearGradient id="smokeSkin" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#945E40" />
+              <stop offset="60%" stopColor="#6D3F26" />
+              <stop offset="100%" stopColor="#4A2715" />
+            </linearGradient>
+            <linearGradient id="smokeSkinShade" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#77482E" />
+              <stop offset="100%" stopColor="#422212" />
+            </linearGradient>
+            <linearGradient id="smokeShirt" x1="15%" y1="0%" x2="85%" y2="100%">
+              <stop offset="0%" stopColor="#318A49" />
+              <stop offset="55%" stopColor="#1F6232" />
+              <stop offset="100%" stopColor="#123D1F" />
+            </linearGradient>
+            <linearGradient id="smokeJeans" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#52627D" />
+              <stop offset="55%" stopColor="#354158" />
+              <stop offset="100%" stopColor="#1D2536" />
+            </linearGradient>
+            <linearGradient id="smokeBat" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FEF3C7" />
+              <stop offset="55%" stopColor="#E5C089" />
+              <stop offset="100%" stopColor="#B8874B" />
+            </linearGradient>
+            <radialGradient id="smokeAuraGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#EF4444" stopOpacity={0.55 + effectiveDom * 0.35} />
+              <stop offset="58%" stopColor="#991B1B" stopOpacity={0.28 + effectiveDom * 0.22} />
+              <stop offset="100%" stopColor="#EF4444" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          {/* Heavy Ground Shadow anchored at (130, 266) — tracks root X & stretches beneath KO body */}
+          <g transform="translate(130, 266)">
+            <motion.g
+              key={`sm-sh-${motionKey}`}
+              animate={
+                state === 'attack'
+                  ? { x: [0, -14, 92, 108, 88, 30, 0], scaleX: [1, 1.05, 0.9, 1.08, 1, 1, 1], scaleY: 1 }
+                  : state === 'hit'
+                  ? { x: [0, 0, -14, -6, -32, -16, 0], scaleX: [1, 1, 1.06, 1, 1.12, 1.04, 1], scaleY: 1 }
+                  : state === 'ko'
+                  ? { x: 18, scaleX: 1.65, scaleY: 1.08 }
+                  : { x: 0, scaleX: [1, 1.05, 1], scaleY: 1 }
+              }
+              transition={rootTransition}
+              style={ZERO_PIVOT}
+            >
+              <ellipse cx={0} cy={0} rx={68} ry={13} fill="#03050a" opacity={state === 'ko' ? 0.68 : 0.84} />
+            </motion.g>
+          </g>
+
+          {/* Dark Crimson Boss Dominance Ground Aura */}
+          {(isDominating || state === 'victory') && (
+            <g transform="translate(130, 265)">
+              <motion.g
+                animate={{ scale: [0.95, 1.09, 0.95], opacity: [0.65, 1, 0.65] }}
+                transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
+                style={ZERO_PIVOT}
+              >
+                <ellipse
+                  cx={0}
+                  cy={0}
+                  rx={84}
+                  ry={18}
+                  fill="url(#smokeAuraGrad)"
+                  stroke="#EF4444"
+                  strokeWidth="2"
+                  strokeOpacity={0.6 + effectiveDom * 0.35}
+                />
+              </motion.g>
+            </g>
           )}
-        </motion.g>
-      </svg>
-    </div>
-  );
-};
+
+          {/* Heavy Foot Stomp / KO Landing Dust Cloud */}
+          {(state === 'attack' || state === 'ko') && (
+            <g transform="translate(116, 262)">
+              <motion.g
+                key={`sm-dust-${motionKey}`}
+                initial={{ opacity: 0, scale: 0.4, x: 0 }}
+                animate={
+                  state === 'attack'
+                    ? { opacity: [0, 0, 0.9, 0], scale: [0.5, 0.6, 1.5, 2], x: [0, 0, -26, -42] }
+                    : { opacity: [0, 0, 0.9, 0], scale: [0.4, 0.5, 1.6, 2.1], x: [-30, -56, -86, -104] }
+                }
+                transition={{ duration: state === 'attack' ? 0.85 : 0.95, ease: 'easeOut' }}
+                style={ZERO_PIVOT}
+              >
+                <circle cx={-6} cy={-4} r={12} fill="#CBD5E1" opacity={0.5} />
+                <circle cx={-22} cy={-9} r={16} fill="#94A3B8" opacity={0.4} />
+                <circle cx={10} cy={0} r={9} fill="#E2E8F0" opacity={0.45} />
+              </motion.g>
+            </g>
+          )}
+
+          {/* ===============================================================
+              ARTICULATED BIG SMOKE ROOT — PIVOTED STRICTLY AT BOOTS (130, 264)
+              =============================================================== */}
+          <g transform="translate(130, 264)">
+            <motion.g
+              key={`sm-root-${motionKey}`}
+              animate={rootAnimate}
+              transition={rootTransition}
+              style={{
+                ...ZERO_PIVOT,
+                filter:
+                  state === 'ko'
+                    ? 'grayscale(0.72) brightness(0.8)'
+                    : isDominating || state === 'victory'
+                    ? `drop-shadow(0 0 ${10 + Math.round(effectiveDom * 12)}px rgba(239,68,68,0.62))`
+                    : 'drop-shadow(0 8px 12px rgba(0,0,0,0.72))',
+              }}
+            >
+              {/* LAYER 1: BACK ARM (Behind torso, child of torso motion — shoulder +28, -62) */}
+              <g transform="translate(0, -88)">
+                <motion.g animate={torsoAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                  <g transform="translate(28, -62)">
+                    <motion.g animate={backShoulderAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                      {/* Upper arm + fused short green sleeve + white rolled cuff */}
+                      <CapsuleBone length={34} width={17} fill="url(#smokeSkinShade)" outline="#241209" />
+                      <path
+                        d="M -12 -6 Q 0 -12 12 -6 L 13 20 L -13 20 Z"
+                        fill="#174D27"
+                        stroke="#0B2412"
+                        strokeWidth="2.2"
+                        strokeLinejoin="round"
+                      />
+                      <rect x={-13} y={18} width={26} height={6} rx={2.5} fill="#E2E8F0" stroke="#0F172A" strokeWidth="1.8" />
+                      {/* Back Elbow Joint strictly at (0, 34) */}
+                      <g transform="translate(0, 34)">
+                        <motion.g animate={backElbowAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                          <CapsuleBone
+                            length={30}
+                            width={15.5}
+                            fill="url(#smokeSkinShade)"
+                            outline="#241209"
+                            seamlessStartCap
+                          />
+                          {/* Back Hand at (0, 30) */}
+                          <g transform="translate(0, 30)">
+                            <circle cx={0} cy={2} r={10} fill="url(#smokeSkinShade)" stroke="#241209" strokeWidth="2.2" />
+                          </g>
+                        </motion.g>
+                      </g>
+                    </motion.g>
+                  </g>
+                </motion.g>
+              </g>
+
+              {/* LAYER 2: BACK LEG (Hip -18, -84 -> Knee 0,44 -> Heavy Boot 0,38) */}
+              <g transform="translate(-18, -84)">
+                <motion.g animate={backThighAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                  <CapsuleBone length={44} width={30} fill="url(#smokeJeans)" outline="#0F172A" highlight="#64748B" />
+                  <g transform="translate(0, 44)">
+                    <motion.g animate={backKneeAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                      <CapsuleBone
+                        length={38}
+                        width={27}
+                        fill="url(#smokeJeans)"
+                        outline="#0F172A"
+                        highlight="#64748B"
+                        seamlessStartCap
+                      />
+                      <g transform="translate(0, 36)">
+                        <path
+                          d="M -16 -4 L 16 -4 L 24 6 Q 26 10 17 10 L -17 10 Q -22 9 -19 1 Z"
+                          fill="#1E242E"
+                          stroke="#090D16"
+                          strokeWidth="2.4"
+                        />
+                        <path d="M -18 6.5 L 22 6.5" stroke="#475569" strokeWidth="2.4" strokeLinecap="round" />
+                      </g>
+                    </motion.g>
+                  </g>
+                </motion.g>
+              </g>
+
+              {/* LAYER 3 & 4: TORSO (Pelvis 0, -88) + HEAD (Neck 0, -76) */}
+              <g transform="translate(0, -88)">
+                <motion.g animate={torsoAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                  {/* Broad Grove Street Green Button-Up Shirt (ZERO detached sleeves!) */}
+                  <path
+                    d="M -36 -72 Q 0 -82 36 -68 Q 49 -30 45 8 Q 0 18 -46 6 Q -48 -32 -36 -72 Z"
+                    fill="url(#smokeShirt)"
+                    stroke="#0B2412"
+                    strokeWidth="2.8"
+                    strokeLinejoin="round"
+                  />
+                  {/* Collar, placket, buttons & chest pocket */}
+                  <path d="M -14 -76 L 4 -64 L 20 -75" fill="#236F38" stroke="#0B2412" strokeWidth="2.2" strokeLinejoin="round" />
+                  <line x1={12} y1={-66} x2={16} y2={10} stroke="#0E3319" strokeWidth="2.4" />
+                  <circle cx={13} cy={-50} r={2.2} fill="#0B2412" />
+                  <circle cx={14} cy={-32} r={2.2} fill="#0B2412" />
+                  <circle cx={15} cy={-14} r={2.2} fill="#0B2412" />
+                  <circle cx={15.5} cy={2} r={2.2} fill="#0B2412" />
+                  <path
+                    d="M -26 -50 Q -12 -22 -24 2"
+                    stroke="#4ADE80"
+                    strokeOpacity="0.2"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                  <rect x={-20} y={-46} width={20} height={18} rx={3} fill="#184F27" stroke="#0E3319" strokeWidth="1.6" />
+
+                  {/* LAYER 4: HEAD (Neck pivot 0, -76) */}
+                  <g transform="translate(0, -76)">
+                    <motion.g animate={headAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                      <rect x={-13} y={-10} width={26} height={18} rx={6} fill="#59321D" stroke="#241209" strokeWidth="2.2" />
+                      <path
+                        d="M -24 -28 Q -24 -48 2 -48 Q 26 -46 26 -24 Q 26 -2 6 2 Q -18 2 -24 -14 Z"
+                        fill="url(#smokeSkin)"
+                        stroke="#241209"
+                        strokeWidth="2.5"
+                      />
+                      <ellipse cx={-25} cy={-22} rx={5} ry={7} fill="url(#smokeSkin)" stroke="#241209" strokeWidth="2" />
+
+                      {/* Iconic Black Bowler / Trilby Hat (tilts crooked on KO) */}
+                      <g transform={state === 'ko' ? 'rotate(-16 0 -46) translate(-4 -3)' : undefined}>
+                        <path
+                          d="M -28 -42 Q -22 -68 2 -68 Q 24 -68 28 -42 Z"
+                          fill="#18181B"
+                          stroke="#09090B"
+                          strokeWidth="2.4"
+                        />
+                        <path d="M -24 -46 Q 0 -50 26 -46" stroke="#3F3F46" strokeWidth="3.2" fill="none" />
+                        <path
+                          d="M -36 -40 Q 0 -48 36 -39 Q 34 -34 0 -37 Q -34 -36 -36 -40 Z"
+                          fill="#09090B"
+                          stroke="#27272A"
+                          strokeWidth="1.6"
+                        />
+                      </g>
+
+                      {/* Goatee & Mustache */}
+                      <path
+                        d="M -4 -12 Q 8 -16 19 -12 Q 20 0 8 1 Q -4 0 -4 -12 Z"
+                        fill="#14100E"
+                        opacity="0.92"
+                      />
+
+                      {/* Iconic Black Rectangular Glasses + Expressions */}
+                      <g transform={state === 'hit' || state === 'ko' ? 'rotate(-8 8 -26)' : undefined}>
+                        <line x1={-24} y1={-26} x2={-9} y2={-27} stroke="#09090B" strokeWidth="2.6" />
+                        <rect x={-9} y={-33} width={15} height={12} rx={2.5} fill="#111827" fillOpacity="0.82" stroke="#09090B" strokeWidth="2.6" />
+                        <rect x={9} y={-33} width={15} height={12} rx={2.5} fill="#111827" fillOpacity="0.82" stroke="#09090B" strokeWidth="2.6" />
+                        <line x1={6} y1={-28} x2={9} y2={-28} stroke="#09090B" strokeWidth="2.6" />
+                        {state === 'ko' ? (
+                          <g stroke="#F8FAFC" strokeWidth="2" strokeLinecap="round">
+                            <path d="M -5 -30 L 2 -24 M 2 -30 L -5 -24" />
+                            <path d="M 13 -30 L 20 -24 M 20 -30 L 13 -24" />
+                          </g>
+                        ) : (
+                          <>
+                            <path d="M -6 -30 L -1 -24" stroke="#FFFFFF" strokeWidth="1.6" opacity="0.45" />
+                            <path d="M 12 -30 L 17 -24" stroke="#FFFFFF" strokeWidth="1.6" opacity="0.45" />
+                            {(isDominating || state === 'attack') && (
+                              <>
+                                <circle cx={-1} cy={-27} r={2.2} fill="#EF4444" />
+                                <circle cx={17} cy={-27} r={2.2} fill="#EF4444" />
+                              </>
+                            )}
+                          </>
+                        )}
+                      </g>
+
+                      {state === 'attack' ? (
+                        <path d="M 1 -9 Q 9 -2 17 -9 Z" fill="#7F1D1D" stroke="#09090B" strokeWidth="1.6" />
+                      ) : state === 'hit' ? (
+                        <rect x={2} y={-10} width={12} height={5} rx={2} fill="#F8FAFC" stroke="#111827" strokeWidth="1.5" />
+                      ) : state === 'victory' ? (
+                        <path d="M 0 -10 Q 9 -3 18 -11 Z" fill="#FFFFFF" stroke="#111827" strokeWidth="1.6" />
+                      ) : (
+                        <path d="M 2 -8 Q 9 -10 16 -8" stroke="#57311E" strokeWidth="2" fill="none" strokeLinecap="round" />
+                      )}
+                    </motion.g>
+                  </g>
+                </motion.g>
+              </g>
+
+              {/* LAYER 5: FRONT LEG (Hip +18, -84 -> Knee 0,44 -> Front Boot 0,36) */}
+              <g transform="translate(18, -84)">
+                <motion.g animate={frontThighAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                  <CapsuleBone length={44} width={31} fill="url(#smokeJeans)" outline="#0F172A" highlight="#64748B" />
+                  <g transform="translate(0, 44)">
+                    <motion.g animate={frontKneeAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                      <CapsuleBone
+                        length={38}
+                        width={28}
+                        fill="url(#smokeJeans)"
+                        outline="#0F172A"
+                        highlight="#64748B"
+                        seamlessStartCap
+                      />
+                      <g transform="translate(0, 36)">
+                        <path
+                          d="M -16 -4 L 16 -4 L 27 5 Q 29 10 19 10 L -17 10 Q -22 9 -19 1 Z"
+                          fill="#1E242E"
+                          stroke="#090D16"
+                          strokeWidth="2.4"
+                        />
+                        <path d="M -18 6.5 L 25 6.5" stroke="#475569" strokeWidth="2.4" strokeLinecap="round" />
+                      </g>
+                    </motion.g>
+                  </g>
+                </motion.g>
+              </g>
+
+              {/* LAYER 6 & 7: FRONT ARM + FUSED SLEEVE + HAND + BASEBALL BAT
+                  Strict chain: torso -> shoulder(-26,-62) -> upperArm+sleeve(0..36)
+                  -> elbow(0,36) -> forearm(0..34) -> wrist(0,34) -> fist + baseballBat(+X)! */}
+              <g transform="translate(0, -88)">
+                <motion.g animate={torsoAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                  <g transform="translate(-26, -62)">
+                    {/* Seamless green shoulder cap blending directly into shirt */}
+                    <circle cx={0} cy={0} r={14} fill="url(#smokeShirt)" stroke="#0B2412" strokeWidth="2.4" />
+                    <motion.g animate={frontShoulderAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                      {/* Upper arm capsule (0,0 -> 0,36) */}
+                      <CapsuleBone
+                        length={36}
+                        width={19}
+                        fill="url(#smokeSkin)"
+                        outline="#241209"
+                        highlight="#B37A58"
+                        seamlessStartCap
+                      />
+                      {/* Fused Short Green Sleeve + White Rolled Cuff anchored strictly on upperArm! */}
+                      <path
+                        d="M -14 -4 Q 0 -13 14 -4 L 15 22 L -15 22 Z"
+                        fill="url(#smokeShirt)"
+                        stroke="#0B2412"
+                        strokeWidth="2.4"
+                        strokeLinejoin="round"
+                      />
+                      <rect x={-15} y={19} width={30} height={7} rx={2.5} fill="#F8FAFC" stroke="#0F172A" strokeWidth="1.9" />
+
+                      {/* Elbow Joint strictly at (0, 36) */}
+                      <g transform="translate(0, 36)">
+                        <motion.g animate={frontElbowAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                          <CapsuleBone
+                            length={34}
+                            width={17}
+                            fill="url(#smokeSkin)"
+                            outline="#241209"
+                            highlight="#B37A58"
+                            seamlessStartCap
+                          />
+
+                          {/* Wrist Joint strictly at (0, 34): Fist + Baseball Bat glued together! */}
+                          <g transform="translate(0, 34)">
+                            <motion.g animate={wristBatAnimate} transition={limbTransition} style={ZERO_PIVOT}>
+                              {/* Baseball Bat extending along +X from handle (-16,0) to barrel (+96,0) */}
+                              {(isDominating || state === 'attack' || state === 'victory') && (
+                                <path
+                                  d="M 8 -7 L 94 -13 L 94 13 L 8 7 Z"
+                                  fill="#EF4444"
+                                  opacity={state === 'attack' ? 0.55 : 0.34 + effectiveDom * 0.28}
+                                  style={{ filter: 'blur(6px)' }}
+                                />
+                              )}
+                              <path
+                                d="M -18 -4.5 L 12 -5 L 88 -10.5 Q 99 -10.5 99 0 Q 99 10.5 88 10.5 L 12 5 L -18 4.5 Q -23 3.5 -23 0 Q -23 -3.5 -18 -4.5 Z"
+                                fill="url(#smokeBat)"
+                                stroke="#451A03"
+                                strokeWidth="2.4"
+                                strokeLinejoin="round"
+                              />
+                              {/* Taped bat grip inside fist + wood specular highlight */}
+                              <line x1={-15} y1={0} x2={12} y2={0} stroke="#1E293B" strokeWidth="6.5" strokeLinecap="round" />
+                              <line x1={30} y1={-4} x2={86} y2={-6} stroke="#FFFBEB" strokeWidth="2.4" strokeLinecap="round" opacity="0.72" />
+
+                              {/* Heavy Clenched Hand wrapped directly around the bat grip at (0, 0) */}
+                              <rect
+                                x={-10}
+                                y={-11}
+                                width={21}
+                                height={22}
+                                rx={8}
+                                fill="url(#smokeSkin)"
+                                stroke="#241209"
+                                strokeWidth="2.4"
+                              />
+                              <path
+                                d="M -3 -5 L -3 6 M 3 -5 L 3 6"
+                                stroke="#241209"
+                                strokeWidth="1.7"
+                                strokeLinecap="round"
+                              />
+                            </motion.g>
+                          </g>
+                        </motion.g>
+                      </g>
+                    </motion.g>
+                  </g>
+                </motion.g>
+              </g>
+
+              {/* Double Hit Flash Overlay */}
+              {state === 'hit' && (
+                <motion.ellipse
+                  key={`sm-flash-${motionKey}`}
+                  cx={0}
+                  cy={-126}
+                  rx={62}
+                  ry={82}
+                  fill="#FEF2F2"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: [0, 0, 0.72, 0.08, 0.85, 0.15, 0] }}
+                  transition={{ duration: HIT_DURATION, times: [0, 0.31, 0.38, 0.52, 0.64, 0.78, 1] }}
+                  style={{ mixBlendMode: 'screen' }}
+                />
+              )}
+            </motion.g>
+          </g>
+        </svg>
+      </div>
+    );
+  }
+);

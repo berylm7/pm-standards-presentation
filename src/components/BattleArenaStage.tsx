@@ -32,7 +32,7 @@ export interface BattleArenaStageProps {
 const GroveStreetNightBackdrop: React.FC<{
   cjDominance: number;
   smokeDominance: number;
-}> = ({ cjDominance, smokeDominance }) => (
+}> = React.memo(({ cjDominance, smokeDominance }) => (
   <svg
     viewBox="0 0 960 320"
     preserveAspectRatio="xMidYMax slice"
@@ -181,7 +181,7 @@ const GroveStreetNightBackdrop: React.FC<{
     <rect x="0" y="0" width="960" height="320" fill="url(#gsAmbientLeft)" />
     <rect x="0" y="0" width="960" height="320" fill="url(#gsAmbientRight)" />
   </svg>
-);
+));
 
 /**
  * CJ Boxing Combo Motion Arcs (Jab Crescent + Uppercut Smear Frame + Hit Sparks)
@@ -331,7 +331,7 @@ const BigSmokeBatSwingVfx: React.FC<{ fxKey: string }> = ({ fxKey }) => (
  * Fighting-Game Camera Stage — Tight Centered Framing (max-w-4xl mx-auto)
  * Places CJ (Right, facing Left) and Big Smoke (Left, facing Right) close in authentic street-fighting range.
  */
-export const BattleArenaStage: React.FC<BattleArenaStageProps> = ({
+export const BattleArenaStage: React.FC<BattleArenaStageProps> = React.memo(({
   cjState,
   smokeState,
   cjDominance,
@@ -433,4 +433,4 @@ export const BattleArenaStage: React.FC<BattleArenaStageProps> = ({
       </div>
     </motion.div>
   );
-};
+});
