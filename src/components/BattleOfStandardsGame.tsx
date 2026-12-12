@@ -58,176 +58,14 @@ import {
   HostLobbyRoster,
   PlayerRegistrationCard,
 } from './BattlePlayerPanels';
+import { BattleArenaStage } from './BattleArenaStage';
+import { FighterPoseState } from './BattleFighterRigs';
 import { BidiText } from './BidiText';
 
 interface BattleOfStandardsGameProps {
   onExitBattle?: () => void;
   onOpenOverview?: () => void;
 }
-
-/**
- * CJ — Standards Champion Fighter Sprite (Right side of RTL Arena, flipped to face LEFT toward Big Smoke)
- */
-const CjFighterSprite: React.FC<{
-  state: 'idle' | 'attack' | 'hurt' | 'defeated';
-  dominance: number;
-  isWinner?: boolean;
-}> = ({ state, dominance, isWinner }) => {
-  const isLeading = (dominance > 0 || isWinner) && state !== 'defeated';
-  const effectiveDom = isWinner ? 1 : dominance;
-  const animClass =
-    state === 'attack'
-      ? 'animate-cj-attack'
-      : state === 'hurt'
-      ? 'animate-cj-hit'
-      : state === 'defeated'
-      ? 'opacity-35 translate-y-6 rotate-[22deg] grayscale transition-all duration-700 ease-out'
-      : 'animate-cj-idle';
-
-  const glowStrength = 12 + Math.round(effectiveDom * 20);
-
-  return (
-    <div className="relative flex flex-col items-center justify-end w-full h-full pb-1 sm:pb-2">
-      {/* Grove Street Green/Gold Dominance Aura */}
-      {isLeading && (
-        <div
-          className="pointer-events-none absolute inset-x-2 inset-y-1 rounded-full animate-soul-aura"
-          style={{
-            background: `radial-gradient(circle, rgba(245,158,11,${
-              0.22 + effectiveDom * 0.28
-            }) 0%, rgba(16,185,129,${0.24 + effectiveDom * 0.34}) 44%, transparent 72%)`,
-            transform: `scale(${1.08 + effectiveDom * 0.22})`,
-          }}
-        />
-      )}
-
-      {/* Rising Grove Street Energy Sparks when CJ Leads */}
-      {isLeading && (
-        <div className="pointer-events-none absolute inset-0 overflow-visible z-20">
-          <span className="absolute bottom-[24%] right-[24%] w-2 h-2 rounded-full bg-[#34D399] shadow-[0_0_10px_#10B981] animate-ember-1" />
-          <span className="absolute bottom-[32%] left-[26%] w-2 h-2 rounded-full bg-[#FBBF24] shadow-[0_0_10px_#F59E0B] animate-ember-2" />
-          <span className="absolute bottom-[18%] left-[48%] w-1.5 h-1.5 rounded-full bg-[#A7F3D0] shadow-[0_0_8px_#34D399] animate-ember-3" />
-        </div>
-      )}
-
-      {/* Grounding Realistic Shadow beneath CJ's shoes */}
-      <div
-        className="pointer-events-none absolute bottom-0.5 sm:bottom-1.5 w-[64%] max-w-[130px] h-3.5 sm:h-4.5 rounded-full bg-black/80 blur-[4px] transition-opacity duration-500"
-        style={{
-          opacity: state === 'defeated' ? 0.35 : 0.85,
-          boxShadow: isLeading ? '0 0 18px rgba(16,185,129,0.55)' : undefined,
-        }}
-      />
-
-      {/* Animated Fighter Wrapper */}
-      <div
-        className={`relative z-10 h-[80%] max-h-[84%] flex items-end justify-center ${animClass}`}
-      >
-        <img
-          src="/images/cj.png"
-          alt="CJ — بطل المعايير"
-          draggable={false}
-          className="h-full w-auto max-w-full object-contain select-none pointer-events-none"
-          style={{
-            transform: 'scaleX(-1)',
-            filter: isLeading
-              ? `contrast(1.06) saturate(1.06) drop-shadow(0 0 ${glowStrength}px rgba(16, 185, 129, ${
-                  0.55 + effectiveDom * 0.4
-                })) drop-shadow(0 0 6px rgba(245, 158, 11, 0.5))`
-              : 'contrast(1.05) drop-shadow(0 10px 16px rgba(0, 0, 0, 0.82))',
-          }}
-        />
-      </div>
-    </div>
-  );
-};
-
-/**
- * Big Smoke — Chaos Boss Fighter Sprite (Left side of RTL Arena, flipped to face RIGHT with bat aimed at CJ)
- */
-const BigSmokeFighterSprite: React.FC<{
-  state: 'idle' | 'attack' | 'hurt' | 'defeated';
-  dominance: number;
-  isWinner?: boolean;
-}> = ({ state, dominance, isWinner }) => {
-  const isDominating = (dominance > 0 || isWinner) && state !== 'defeated';
-  const effectiveDom = isWinner ? 1 : dominance;
-  // Big Smoke is naturally bulkier/wider than CJ and grows even more intimidating when dominating
-  const baseScale = state === 'defeated' ? 0.92 : 1.02 + effectiveDom * 0.1;
-
-  const animClass =
-    state === 'attack'
-      ? 'animate-smoke-attack'
-      : state === 'hurt'
-      ? 'animate-smoke-hit'
-      : state === 'defeated'
-      ? 'opacity-35 translate-y-6 -rotate-[22deg] grayscale transition-all duration-700 ease-out'
-      : isDominating
-      ? 'animate-smoke-enraged'
-      : 'animate-smoke-idle';
-
-  const glowStrength = 14 + Math.round(effectiveDom * 22);
-
-  return (
-    <div
-      className="relative flex flex-col items-center justify-end w-full h-full pb-1 sm:pb-2 transition-transform duration-500 ease-out origin-bottom"
-      style={{ transform: `scale(${baseScale})` }}
-    >
-      {/* Dark Crimson Menacing Aura when Big Smoke Leads */}
-      {isDominating && (
-        <div
-          className="pointer-events-none absolute inset-x-1 inset-y-0 rounded-full animate-soul-aura"
-          style={{
-            background: `radial-gradient(circle, rgba(239,68,68,${
-              0.28 + effectiveDom * 0.34
-            }) 0%, rgba(153,27,27,${0.26 + effectiveDom * 0.3}) 48%, transparent 74%)`,
-            transform: `scale(${1.12 + effectiveDom * 0.2})`,
-          }}
-        />
-      )}
-
-      {/* Menacing Glow Around Big Smoke's Baseball Bat when Dominating */}
-      {isDominating && (
-        <div
-          className="pointer-events-none absolute top-[12%] right-[22%] w-10 h-16 sm:w-14 sm:h-24 rounded-full blur-md animate-pulse z-20"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(249,115,22,0.7) 0%, rgba(239,68,68,0.45) 55%, transparent 78%)',
-          }}
-        />
-      )}
-
-      {/* Wider Realistic Ground Shadow beneath Big Smoke's shoes */}
-      <div
-        className="pointer-events-none absolute bottom-0.5 sm:bottom-1.5 w-[74%] max-w-[165px] h-4 sm:h-5 rounded-full bg-black/85 blur-[5px] transition-opacity duration-500"
-        style={{
-          opacity: state === 'defeated' ? 0.35 : 0.9,
-          boxShadow: isDominating ? '0 0 20px rgba(239,68,68,0.6)' : undefined,
-        }}
-      />
-
-      {/* Animated Fighter Wrapper (Taller & Broader than CJ, with safe headroom for dominance scale-up) */}
-      <div
-        className={`relative z-10 h-[86%] max-h-[88%] flex items-end justify-center ${animClass}`}
-      >
-        <img
-          src="/images/big-smoke.png"
-          alt="Big Smoke — زعيم الفوضى"
-          draggable={false}
-          className="h-full w-auto max-w-full object-contain select-none pointer-events-none"
-          style={{
-            transform: 'scaleX(-1)',
-            filter: isDominating
-              ? `contrast(1.08) saturate(1.08) drop-shadow(0 0 ${glowStrength}px rgba(239, 68, 68, ${
-                  0.6 + effectiveDom * 0.38
-                }))`
-              : 'contrast(1.06) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.85))',
-          }}
-        />
-      </div>
-    </div>
-  );
-};
 
 /**
  * Center Phase Emblem (Strictly presenter-controlled — zero countdown timer)
@@ -509,7 +347,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
       setBookAnim('idle');
       setShowCjStrike(null);
       setShowSmokeShockwave(null);
-    }, 940);
+    }, 1120);
 
     return () => {
       window.clearTimeout(fxCleanupTimer);
@@ -726,6 +564,81 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     ? 'انتهت جميع الأسئلة العشرة — لوحة الترتيب النهائية ثابتة حتى إعادة التعيين من المُقدّم.'
     : 'ساحة معركة المعايير — CJ (بطل المعايير) ضد Big Smoke (زعيم الفوضى)';
 
+  // DEV-ONLY visual preview hook (100% stripped from production builds via import.meta.env.DEV)
+  const devPreviewMode =
+    import.meta.env.DEV && typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('arenaTest')
+      : null;
+
+  const isDevPreview = Boolean(devPreviewMode);
+  const effectiveNeedsRegistration = isDevPreview ? false : needsRegistration;
+  const effectivePhase = isDevPreview ? 'voting' : battle.phase;
+
+  const resolvedCjState: FighterPoseState =
+    devPreviewMode === 'cj-attack'
+      ? 'attack'
+      : devPreviewMode === 'smoke-attack'
+      ? 'hit'
+      : devPreviewMode === 'ko-smoke'
+      ? 'victory'
+      : devPreviewMode === 'ko-cj'
+      ? 'ko'
+      : knightAnim === 'attack'
+      ? 'attack'
+      : knightAnim === 'hurt'
+      ? 'hit'
+      : battle.knightHp === 0
+      ? 'ko'
+      : battle.bookHp === 0 && battle.knightHp > 0
+      ? 'victory'
+      : 'idle';
+
+  const resolvedSmokeState: FighterPoseState =
+    devPreviewMode === 'cj-attack'
+      ? 'hit'
+      : devPreviewMode === 'smoke-attack'
+      ? 'attack'
+      : devPreviewMode === 'ko-smoke'
+      ? 'ko'
+      : devPreviewMode === 'ko-cj'
+      ? 'victory'
+      : bookAnim === 'attack'
+      ? 'attack'
+      : bookAnim === 'hurt'
+      ? 'hit'
+      : battle.bookHp === 0
+      ? 'ko'
+      : battle.knightHp === 0 && battle.bookHp > 0
+      ? 'victory'
+      : 'idle';
+
+  const effectiveKnightDominance =
+    devPreviewMode === 'cj-attack' || devPreviewMode === 'ko-smoke' ? 0.85 : knightDominance;
+  const effectiveBookDominance =
+    devPreviewMode === 'smoke-attack' || devPreviewMode === 'ko-cj' ? 0.85 : bookDominance;
+  const effectiveShowCjStrike =
+    devPreviewMode === 'cj-attack' ? 'dev-cj-attack' : showCjStrike;
+  const effectiveShowSmokeShockwave =
+    devPreviewMode === 'smoke-attack' ? 'dev-smoke-attack' : showSmokeShockwave;
+  const effectiveBookDamagePopup =
+    devPreviewMode === 'cj-attack'
+      ? { label: '-11 HP', key: 'dev-cj' }
+      : devPreviewMode === 'ko-smoke'
+      ? { label: '-34 HP KO!', key: 'dev-ko-s' }
+      : bookDamagePopup;
+  const effectiveKnightDamagePopup =
+    devPreviewMode === 'smoke-attack'
+      ? { label: '-10 HP', key: 'dev-smoke' }
+      : devPreviewMode === 'ko-cj'
+      ? { label: '-28 HP KO!', key: 'dev-ko-c' }
+      : knightDamagePopup;
+  const effectiveShakeMode: 'none' | 'light' | 'heavy' =
+    devPreviewMode === 'cj-attack'
+      ? 'light'
+      : devPreviewMode === 'smoke-attack'
+      ? 'heavy'
+      : shakeMode;
+
   const avgAccuracy =
     battle.history.length > 0
       ? Math.round(
@@ -763,7 +676,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
       {/* =================================================================
           MODE A: PLAYER REGISTRATION GATE (BEFORE ENTERING BATTLE)
          ================================================================= */}
-      {needsRegistration ? (
+      {effectiveNeedsRegistration ? (
         <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col gap-1.5">
           {/* Compact Top Bar */}
           <div className="flex items-center justify-between gap-2 text-[10px] sm:text-xs shrink-0 px-1">
@@ -807,7 +720,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             }}
           />
         </div>
-      ) : battle.phase === 'finished' ? (
+      ) : effectivePhase === 'finished' ? (
         /* =================================================================
            MODE B: FINISHED SCREEN — VICTORY + TOP 3 PODIUM + 40+ LEADERBOARD
            ================================================================= */
@@ -900,43 +813,11 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
       ) : (
         /* =================================================================
            MODE C: ACTIVE BATTLE ARENA (`lobby` | `voting` | `result`)
+           Tight Fighting-Game Camera Framing (max-w-4xl mx-auto) & Zero Bottom Clipping
            ================================================================= */
-        <>
-          {/* TOP SECTION (56% OF 100dvh): ARENA + HUD + HP BARS + CHARACTERS */}
-          <section
-            className={`relative z-10 h-[56%] min-h-0 w-full rounded-2xl bg-gradient-to-b from-[#111422]/90 via-[#0b0d15]/95 to-[#08090d] border border-[#252b44] px-2 sm:px-5 py-1.5 sm:py-2 shadow-[0_0_40px_rgba(0,0,0,0.85)] flex flex-col justify-between overflow-hidden ${
-              shakeMode === 'heavy'
-                ? 'animate-arena-heavy-shake border-[#EF4444]'
-                : shakeMode === 'light'
-                ? 'animate-arena-shake border-[#10B981]'
-                : ''
-            }`}
-          >
-            <div
-              className="pointer-events-none absolute inset-0 transition-opacity duration-500"
-              style={{
-                background:
-                  knightDominance > 0
-                    ? `radial-gradient(circle at 76% 58%, rgba(16,185,129,${
-                        0.18 + knightDominance * 0.22
-                      }), transparent 55%)`
-                    : bookDominance > 0
-                    ? `radial-gradient(circle at 24% 58%, rgba(239,68,68,${
-                        0.2 + bookDominance * 0.24
-                      }), transparent 58%)`
-                    : 'radial-gradient(circle at 50% 62%, rgba(16,185,129,0.08), transparent 60%)',
-              }}
-            />
-
-            <div
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 opacity-30"
-              style={{
-                backgroundImage:
-                  'linear-gradient(to right, #313958 1px, transparent 1px), linear-gradient(to bottom, #313958 1px, transparent 1px)',
-                backgroundSize: '28px 14px',
-              }}
-            />
-
+        <div className="relative z-10 flex-1 min-h-0 w-full max-w-4xl mx-auto flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
+          {/* TOP SECTION (FLEX-1): HUD + HP BARS + GROVE STREET FIGHTING STAGE + NARRATION */}
+          <section className="relative flex-1 min-h-0 w-full rounded-2xl bg-[#0d101b]/95 border border-[#252b44] px-2 sm:px-3.5 py-1.5 sm:py-2 shadow-[0_0_40px_rgba(0,0,0,0.85)] flex flex-col gap-1 sm:gap-1.5 overflow-hidden">
             {/* ROW 1: NAVIGATION + REALTIME SYNC + PLAYER CHIP / PRESENTER CONTROLS */}
             <div className="relative z-20 flex items-center justify-between gap-1 text-[10px] sm:text-xs shrink-0 min-w-0">
               <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
@@ -1024,7 +905,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             </div>
 
             {/* ROW 2: ALWAYS-VISIBLE GLOBAL HUD */}
-            <div className="relative z-20 flex flex-wrap items-center justify-between gap-1.5 bg-[#121626]/90 border border-[#272f4d] rounded-xl px-2.5 py-1 mt-1 shrink-0 text-[10.5px] sm:text-xs font-bold">
+            <div className="relative z-20 flex flex-wrap items-center justify-between gap-1.5 bg-[#121626]/95 border border-[#272f4d] rounded-xl px-2.5 py-1 shrink-0 text-[10.5px] sm:text-xs font-bold">
               <div className="flex items-center gap-1.5 text-[#F8FAFC]">
                 <span className="w-2 h-2 rounded-full bg-[#F59E0B] shrink-0" />
                 <span className="tabular-nums">
@@ -1046,7 +927,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             </div>
 
             {/* ROW 3: MOBILE-SAFE HP BARS + CENTER PHASE EMBLEM */}
-            <div className="relative z-20 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4 w-full mt-1 shrink-0">
+            <div className="relative z-20 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4 w-full shrink-0">
               <div className="min-w-0 w-full space-y-0.5">
                 <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-black min-w-0">
                   <span className="flex items-center gap-1 text-[#6EE7B7] truncate min-w-0">
@@ -1099,105 +980,38 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
               </div>
             </div>
 
-            {/* ROW 4: CHARACTERS STAGE (CJ ON RIGHT FACING LEFT vs BIG SMOKE ON LEFT FACING RIGHT) */}
-            <div className="relative z-10 flex-1 min-h-0 w-full flex items-end justify-between px-2 sm:px-10 lg:px-24 overflow-hidden">
-              {/* CJ — Standards Champion (Right in RTL) */}
-              <div className="relative w-[46%] max-w-[235px] h-full flex items-end justify-center">
-                {knightDamagePopup && (
-                  <div
-                    key={knightDamagePopup.key}
-                    dir="ltr"
-                    className="absolute top-2 left-1/2 z-30 pointer-events-none font-mono text-xl sm:text-3xl font-black text-[#EF4444] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
-                  >
-                    {knightDamagePopup.label}
-                  </div>
-                )}
-
-                {/* Big Smoke Red/Orange Heavy Bat Shockwave Explosion hitting CJ */}
-                {showSmokeShockwave !== null && (
-                  <svg
-                    key={showSmokeShockwave}
-                    viewBox="0 0 150 150"
-                    className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-smoke-shockwave"
-                    style={{ filter: 'drop-shadow(0 0 16px #EF4444)' }}
-                  >
-                    <circle cx="75" cy="75" r="54" fill="rgba(239,68,68,0.22)" stroke="#EF4444" strokeWidth="7" strokeDasharray="18 8" />
-                    <circle cx="75" cy="75" r="34" fill="rgba(249,115,22,0.34)" stroke="#F97316" strokeWidth="6" />
-                    <polygon points="75,14 84,52 122,42 94,72 132,96 88,92 84,134 66,94 24,104 54,74 22,48 64,54" fill="#FDE047" fillOpacity="0.85" />
-                  </svg>
-                )}
-
-                <CjFighterSprite
-                  state={battle.knightHp === 0 ? 'defeated' : knightAnim}
-                  dominance={knightDominance}
-                  isWinner={battle.bookHp === 0 && battle.knightHp > 0}
-                />
-              </div>
-
-              {/* Big Smoke — Chaos Boss (Left in RTL) */}
-              <div className="relative w-[48%] max-w-[260px] h-full flex items-end justify-center">
-                {bookDamagePopup && (
-                  <div
-                    key={bookDamagePopup.key}
-                    dir="ltr"
-                    className="absolute top-2 left-1/2 z-30 pointer-events-none font-mono text-xl sm:text-3xl font-black text-[#10B981] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
-                  >
-                    {bookDamagePopup.label}
-                  </div>
-                )}
-
-                {/* CJ Green/Gold Grove Street Rapid Combo Impact Wave hitting Big Smoke */}
-                {showCjStrike !== null && (
-                  <>
-                    <svg
-                      key={`${showCjStrike}-1`}
-                      viewBox="0 0 150 150"
-                      className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-cj-strike"
-                      style={{ filter: 'drop-shadow(0 0 14px #10B981)' }}
-                    >
-                      <circle cx="75" cy="75" r="46" fill="rgba(16,185,129,0.24)" stroke="#10B981" strokeWidth="6" />
-                      <path d="M 18 106 Q 68 38 134 26" stroke="#FBBF24" strokeWidth="10" fill="none" strokeLinecap="round" />
-                      <path d="M 28 118 Q 82 54 132 44" stroke="#34D399" strokeWidth="6" fill="none" strokeLinecap="round" />
-                      <polygon points="75,28 84,60 116,58 90,78 102,112 75,90 48,112 60,78 34,58 66,60" fill="#FEF08A" fillOpacity="0.9" />
-                    </svg>
-                    <svg
-                      key={`${showCjStrike}-2`}
-                      viewBox="0 0 140 140"
-                      className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-slash-two"
-                      style={{ filter: 'drop-shadow(0 0 14px #F59E0B)' }}
-                    >
-                      <path d="M 18 28 Q 72 64 124 114" stroke="#F59E0B" strokeWidth="9" fill="none" strokeLinecap="round" />
-                      <path d="M 12 42 Q 66 78 116 122" stroke="#10B981" strokeWidth="5" fill="none" strokeLinecap="round" />
-                    </svg>
-                  </>
-                )}
-
-                <BigSmokeFighterSprite
-                  state={battle.bookHp === 0 ? 'defeated' : bookAnim}
-                  dominance={bookDominance}
-                  isWinner={battle.knightHp === 0 && battle.bookHp > 0}
-                />
-              </div>
-            </div>
+            {/* ROW 4: GROVE STREET NIGHT STAGE + ARTICULATED CJ & BIG SMOKE VECTOR RIGS */}
+            <BattleArenaStage
+              cjState={resolvedCjState}
+              smokeState={resolvedSmokeState}
+              cjDominance={effectiveKnightDominance}
+              smokeDominance={effectiveBookDominance}
+              attackEventKey={devPreviewMode || latestAttackId || 'idle'}
+              showCjComboVfx={effectiveShowCjStrike}
+              showSmokeSlamVfx={effectiveShowSmokeShockwave}
+              cjDamagePopup={effectiveKnightDamagePopup}
+              smokeDamagePopup={effectiveBookDamagePopup}
+              shakeMode={effectiveShakeMode}
+            />
 
             {/* ROW 5: ARENA COMBAT NARRATION STRIP */}
-            <div className="relative z-20 mx-auto max-w-3xl w-full rounded-lg bg-[#131727]/90 border border-[#2a3150] px-2.5 py-1 text-center backdrop-blur-sm shrink-0 truncate">
+            <div className="relative z-20 w-full rounded-lg bg-[#131727]/95 border border-[#2a3150] px-2.5 py-1 text-center shrink-0 truncate">
               <span className="text-[11px] sm:text-xs font-bold text-[#E2E8F0]">
                 <BidiText text={syncError ? `⚠️ ${syncError}` : combatBannerText} />
               </span>
             </div>
           </section>
 
-          {/* BOTTOM SECTION (44% OF 100dvh): LOBBY ROSTER OR ACTIVE QUESTION */}
-          <section className="relative z-10 h-[44%] min-h-0 w-full rounded-2xl bg-[#0e111b]/95 border border-[#252b44] p-2 sm:p-3 shadow-[0_-4px_24px_rgba(0,0,0,0.6)] flex flex-col justify-between gap-1.5 overflow-hidden">
-            {isBooting || (!isPresenterUnlocked && !isPlayersSnapshotReady) ? (
+          {/* BOTTOM SECTION (ZERO-CLIPPING ADAPTIVE PANEL): LOBBY ROSTER OR ACTIVE QUESTION */}
+          <section className="relative z-10 shrink-0 w-full min-h-[214px] sm:min-h-[238px] max-h-[46%] rounded-2xl bg-[#0e111b]/95 border border-[#252b44] px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_-4px_24px_rgba(0,0,0,0.6)] flex flex-col justify-between gap-1.5 sm:gap-2 overflow-hidden">
+            {!isDevPreview && (isBooting || (!isPresenterUnlocked && !isPlayersSnapshotReady)) ? (
               <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center">
                 <Wifi className="w-6 h-6 text-[#38BDF8] animate-pulse" />
                 <p className="text-xs sm:text-sm font-bold text-[#CBD5E1]">
                   جاري الاتصال بقاعدة البيانات اللحظية ومزامنة ساحة المعركة...
                 </p>
               </div>
-            ) : battle.phase === 'lobby' ? (
+            ) : effectivePhase === 'lobby' ? (
               <div className="flex-1 min-h-0 flex flex-col items-center justify-between text-center gap-2 px-1 py-0.5 overflow-hidden">
                 {isPresenterUnlocked ? (
                   <>
@@ -1246,10 +1060,10 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             ) : (
               /* ACTIVE WAVE (`voting` OR `result`) */
               <>
-                <div className="shrink-0">
+                <div className="shrink-0 py-0.5">
                   <h2
-                    className="font-black text-[#F8FAFC] leading-snug line-clamp-2"
-                    style={{ fontSize: 'clamp(11.5px, 2.8vw, 15px)' }}
+                    className="font-black text-[#F8FAFC] leading-normal line-clamp-2"
+                    style={{ fontSize: 'clamp(12px, 2.7vw, 15px)' }}
                   >
                     <span className="text-[#38BDF8] font-mono ml-1">
                       {isFinalWave ? `س${TOTAL_WAVES} (الحاسمة):` : `س${currentQuestion.id}:`}
@@ -1427,9 +1241,11 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                           </span>
                         )
                       ) : (
-                        <span className="text-[#E2E8F0] font-semibold flex items-center gap-1 truncate">
-                          <Sparkles className="w-3 h-3 text-[#10B981] shrink-0" />
-                          <BidiText text={currentQuestion.explanation} />
+                        <span className="text-[#E2E8F0] font-semibold flex items-start gap-1.5 min-w-0 flex-1 leading-tight">
+                          <Sparkles className="w-3 h-3 text-[#10B981] shrink-0 mt-0.5" />
+                          <span className="line-clamp-2 break-words">
+                            <BidiText text={currentQuestion.explanation} />
+                          </span>
                         </span>
                       )}
                     </div>
@@ -1438,7 +1254,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
               </>
             )}
           </section>
-        </>
+        </div>
       )}
 
       {/* PRESENTER PIN MODAL (CODE: 5273) */}
