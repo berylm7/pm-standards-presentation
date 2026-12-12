@@ -100,6 +100,8 @@ export interface UnifiedBattleState {
   finalOutcome: BattleFinalOutcome;
   lastResolution: WaveResolutionSnapshot | null;
   history: BattleHistoryItem[];
+  /** Host-aggregated final leaderboard written ONCE on Wave 10 -> `finished` (zero student fan-out reads!) */
+  finalLeaderboard: LeaderboardEntry[];
   updatedAt: number;
 }
 
@@ -176,6 +178,7 @@ export function createInitialBattleState(sessionId = generateSessionId()): Unifi
     finalOutcome: 'ongoing',
     lastResolution: null,
     history: [],
+    finalLeaderboard: [],
     updatedAt: Date.now(),
   };
 }
@@ -243,6 +246,7 @@ export function normalizeBattleState(raw: unknown): UnifiedBattleState | null {
         : 'ongoing',
     lastResolution: obj.lastResolution ?? null,
     history: Array.isArray(obj.history) ? obj.history : [],
+    finalLeaderboard: Array.isArray(obj.finalLeaderboard) ? obj.finalLeaderboard : [],
     updatedAt: typeof obj.updatedAt === 'number' ? obj.updatedAt : Date.now(),
   };
 }
@@ -360,6 +364,51 @@ export function savePlayerProfile(profile: SavedLocalPlayerProfile): void {
   if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.setItem(PLAYER_PROFILE_SESSION_KEY, JSON.stringify(profile));
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+const STUDENT_VOTES_SESSION_KEY = 'pm_battle_student_votes_v1';
+
+/**
+ * Persists a student's locked choice locally per `(sessionId, waveIndex)` in `sessionStorage`
+ * so students never need a live Firebase listener on `votes/wave_{n}` after voting or reloading.
+ */
+export function getSavedStudentWaveVote(
+  sessionId: string,
+  waveIndex: number
+): VoteOptionKey | null {
+  if (typeof window === 'undefined' || !sessionId) return null;
+  try {
+    const raw = window.sessionStorage.getItem(STUDENT_VOTES_SESSION_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, unknown>;
+    const val = map[`${sessionId}_${waveIndex}`];
+    return val === 'A' || val === 'B' || val === 'C' ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStudentWaveVote(
+  sessionId: string,
+  waveIndex: number,
+  choice: VoteOptionKey
+): void {
+  if (typeof window === 'undefined' || !sessionId) return;
+  try {
+    const raw = window.sessionStorage.getItem(STUDENT_VOTES_SESSION_KEY);
+    const prev = raw ? (JSON.parse(raw) as Record<string, VoteOptionKey>) : {};
+    // Keep only current session entries to bound sessionStorage size
+    const next: Record<string, VoteOptionKey> = {};
+    for (const [k, v] of Object.entries(prev)) {
+      if (k.startsWith(`${sessionId}_`)) {
+        next[k] = v;
+      }
+    }
+    next[`${sessionId}_${waveIndex}`] = choice;
+    window.sessionStorage.setItem(STUDENT_VOTES_SESSION_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage restriction
   }
@@ -571,12 +620,15 @@ export function applyIdempotentWaveResolution(
 
 /**
  * Pure state-machine transition from `result` -> next `voting` wave or `finished`.
+ * On Wave 10 -> `finished`, embeds the Host-aggregated `finalLeaderboard` directly inside
+ * `battleState` so all 40 students receive rankings in 1 single read (zero vote/player fan-out!).
  */
 export function applyAdvanceFromResult(
   current: UnifiedBattleState,
   expectedSessionId: string,
   expectedWaveIndex: number,
-  now = Date.now()
+  now = Date.now(),
+  finalLeaderboard?: LeaderboardEntry[]
 ): UnifiedBattleState | null {
   if (current.sessionId !== expectedSessionId) return null;
   if (current.phase !== 'result') return null;
@@ -587,6 +639,7 @@ export function applyAdvanceFromResult(
       ...current,
       phase: 'finished',
       waveOpenedAt: null,
+      finalLeaderboard: finalLeaderboard ?? current.finalLeaderboard ?? [],
       updatedAt: now,
     };
   }
@@ -709,8 +762,36 @@ export function subscribeSessionPlayers(
 }
 
 /**
+ * One-shot leaf read of a single student's own profile (`sessions/{sessionId}/players/{voterId}`).
+ * Used ONLY when verifying an existing session reload without subscribing to the full `players` collection.
+ */
+export async function fetchSinglePlayerProfile(
+  sessionId: string,
+  voterId: string
+): Promise<BattlePlayerProfile | null> {
+  const db = getBattleDatabase();
+  if (!db || !sessionId || sessionId === 'boot' || !voterId) return null;
+  const safeVid = sanitizeFirebaseKey(voterId);
+  const snap = await get(ref(db, getPlayerPath(sessionId, safeVid)));
+  const val = snap.val();
+  if (val && typeof val === 'object') {
+    const obj = val as Partial<BattlePlayerProfile>;
+    if (typeof obj.name === 'string' && obj.name.trim().length >= MIN_PLAYER_NAME_LENGTH) {
+      return {
+        voterId: safeVid,
+        name: obj.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH),
+        avatarId: isValidAvatarId(obj.avatarId) ? obj.avatarId : 'pale-knight',
+        joinedAt: typeof obj.joinedAt === 'number' ? obj.joinedAt : 0,
+      };
+    }
+  }
+  return null;
+}
+
+/**
  * Registers a student in their own isolated path:
  * `sessions/{sessionId}/players/{voterId}`
+ * Uses `runTransaction` (create-once) so security rules enforcing `!data.exists()` always succeed cleanly.
  */
 export async function registerBattlePlayer(params: {
   sessionId: string;
@@ -734,16 +815,30 @@ export async function registerBattlePlayer(params: {
     joinedAt: Date.now(),
   };
 
-  await set(ref(db, getPlayerPath(params.sessionId, safeVoterId)), profile);
+  const playerRef = ref(db, getPlayerPath(params.sessionId, safeVoterId));
+  const tx = await runTransaction(playerRef, (existing) => {
+    if (existing !== null) {
+      return; // Already registered in this session (create-once rule compliance)
+    }
+    return profile;
+  });
+
+  const stored = (tx.snapshot.val() as BattlePlayerProfile | null) ?? profile;
+  const resolvedProfile: BattlePlayerProfile = {
+    voterId: safeVoterId,
+    name: typeof stored.name === 'string' ? stored.name : profile.name,
+    avatarId: isValidAvatarId(stored.avatarId) ? stored.avatarId : profile.avatarId,
+    joinedAt: typeof stored.joinedAt === 'number' ? stored.joinedAt : profile.joinedAt,
+  };
 
   savePlayerProfile({
     voterId: safeVoterId,
-    name: profile.name,
-    avatarId: profile.avatarId,
+    name: resolvedProfile.name,
+    avatarId: resolvedProfile.avatarId,
     lastSessionId: params.sessionId,
   });
 
-  return profile;
+  return resolvedProfile;
 }
 
 /**
@@ -871,6 +966,9 @@ export async function submitStudentVote(params: {
   });
 
   const parsedFinal = parseStoredVote(tx.snapshot.val(), params.waveIndex);
+  if (parsedFinal) {
+    saveStudentWaveVote(params.sessionId, params.waveIndex, parsedFinal.choice);
+  }
   return {
     committed: tx.committed,
     savedChoice: parsedFinal ? parsedFinal.choice : null,
@@ -960,6 +1058,9 @@ export async function presenterResolveWave(params: {
 
 /**
  * Presenter Action (PIN 5273): Advance from `result` -> next `voting` wave or `finished`.
+ * On Wave 10 -> `finished`, the Host performs ONE parallel read (`players` + `votes`),
+ * computes the complete deterministic `finalLeaderboard`, and writes it ONCE inside `battleState`
+ * so all 40 students receive rankings via their single `battleState` listener (zero fan-out!).
  */
 export async function presenterAdvanceWave(params: {
   pin: string;
@@ -970,6 +1071,55 @@ export async function presenterAdvanceWave(params: {
   const db = getBattleDatabase();
   if (!db) throw new Error('Database not configured');
 
+  let aggregatedLeaderboard: LeaderboardEntry[] | undefined;
+
+  if (params.waveIndex >= TOTAL_WAVES - 1) {
+    const [playersSnap, votesSnap] = await Promise.all([
+      get(ref(db, getPlayersCollectionPath(params.sessionId))),
+      get(ref(db, getSessionVotesRootPath(params.sessionId))),
+    ]);
+
+    const rawPlayers = playersSnap.val();
+    const playersMap: Record<string, BattlePlayerProfile> = {};
+    if (rawPlayers && typeof rawPlayers === 'object') {
+      for (const [vid, val] of Object.entries(rawPlayers as Record<string, unknown>)) {
+        if (val && typeof val === 'object') {
+          const obj = val as Partial<BattlePlayerProfile>;
+          if (typeof obj.name === 'string' && obj.name.trim().length >= MIN_PLAYER_NAME_LENGTH) {
+            const safeVid = sanitizeFirebaseKey(obj.voterId || vid);
+            playersMap[safeVid] = {
+              voterId: safeVid,
+              name: obj.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH),
+              avatarId: isValidAvatarId(obj.avatarId) ? obj.avatarId : 'pale-knight',
+              joinedAt: typeof obj.joinedAt === 'number' ? obj.joinedAt : 0,
+            };
+          }
+        }
+      }
+    }
+
+    const rawVotesRoot = votesSnap.val();
+    const allVotes: AllSessionVotesMap = {};
+    if (rawVotesRoot && typeof rawVotesRoot === 'object') {
+      for (let w = 0; w < TOTAL_WAVES; w++) {
+        const waveKey = `wave_${w}`;
+        const rawWave = (rawVotesRoot as Record<string, unknown>)[waveKey];
+        if (rawWave && typeof rawWave === 'object') {
+          const parsedWave: Record<string, StoredWaveVote> = {};
+          for (const [vid, val] of Object.entries(rawWave as Record<string, unknown>)) {
+            const parsed = parseStoredVote(val, w);
+            if (parsed) {
+              parsedWave[vid] = parsed;
+            }
+          }
+          allVotes[waveKey] = parsedWave;
+        }
+      }
+    }
+
+    aggregatedLeaderboard = computeLeaderboard(playersMap, allVotes);
+  }
+
   const stateRef = ref(db, BATTLE_STATE_PATH);
   const tx = await runTransaction(stateRef, (raw) => {
     if (raw === null) return null;
@@ -979,7 +1129,8 @@ export async function presenterAdvanceWave(params: {
       current,
       params.sessionId,
       params.waveIndex,
-      Date.now()
+      Date.now(),
+      aggregatedLeaderboard
     );
     if (!next) return;
     return next;
@@ -990,8 +1141,9 @@ export async function presenterAdvanceWave(params: {
 
 /**
  * Presenter Action (PIN 5273): Full Clean Reset.
- * Generates a brand-new `sessionId`, removes ALL previous session players & votes,
- * resets HP to 100/100, wins to 0/0, waveIndex to 0, and phase to `lobby`.
+ * Generates a brand-new `sessionId` (cleanly isolating new players & votes even under strict
+ * create-once student security rules), resets HP to 100/100, wins to 0/0, waveIndex to 0,
+ * clears `finalLeaderboard`, and sets phase to `lobby`.
  */
 export async function presenterResetBattle(pin: string): Promise<UnifiedBattleState> {
   assertPresenterPin(pin);
@@ -1000,7 +1152,11 @@ export async function presenterResetBattle(pin: string): Promise<UnifiedBattleSt
 
   const freshState = createInitialBattleState(generateSessionId());
 
-  await remove(ref(db, 'sessions'));
+  try {
+    await remove(ref(db, 'sessions'));
+  } catch {
+    // Expected under hardened create-only student rules: new `sessionId` guarantees clean isolation
+  }
   await set(ref(db, BATTLE_STATE_PATH), freshState);
   return freshState;
 }

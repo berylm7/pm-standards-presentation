@@ -23,26 +23,28 @@ import {
 } from 'lucide-react';
 import { BATTLE_QUESTIONS, VoteOptionKey } from '../data/battleQuestions';
 import {
-  AllSessionVotesMap,
+  BattlePlayerProfile,
   SessionPlayersSnapshot,
   UnifiedBattleState,
   WaveVotesSnapshot,
   PRESENTER_PIN,
   TOTAL_WAVES,
-  computeLeaderboard,
   createInitialBattleState,
+  fetchSinglePlayerProfile,
   getOrCreatePersistentVoterId,
   getSavedPlayerProfile,
   getSavedPresenterUnlocked,
+  getSavedStudentWaveVote,
   isRealtimeDbReady,
   presenterAdvanceWave,
   presenterResetBattle,
   presenterResolveWave,
   presenterStartBattle,
   registerBattlePlayer,
+  savePlayerProfile,
   savePresenterUnlocked,
+  saveStudentWaveVote,
   submitStudentVote,
-  subscribeAllSessionVotes,
   subscribeBattleState,
   subscribeConnectionStatus,
   subscribeSessionPlayers,
@@ -72,27 +74,52 @@ interface BattleOfStandardsGameProps {
  */
 const PhaseStatusEmblem: React.FC<{
   phase: UnifiedBattleState['phase'];
+  isHost: boolean;
   liveVoteCount: number;
   joinedPlayersCount: number;
-}> = ({ phase, liveVoteCount, joinedPlayersCount }) => {
+  hasVoted: boolean;
+}> = React.memo(({ phase, isHost, liveVoteCount, joinedPlayersCount, hasVoted }) => {
   return (
-    <div className="relative flex flex-col items-center justify-center min-w-[56px] sm:min-w-[70px] h-11 sm:h-13 rounded-xl bg-[#0d1018]/95 border border-[#2b314a] px-2 shadow-[0_0_16px_rgba(56,189,248,0.14)] shrink-0">
+    <div className="relative flex flex-col items-center justify-center min-w-[56px] sm:min-w-[70px] h-11 sm:h-13 rounded-xl bg-[#0d1018]/95 border border-[#2b314a] px-2 shrink-0">
       {phase === 'lobby' && (
         <>
-          <div className="flex items-center gap-1 text-[#F59E0B] font-mono text-sm font-black tabular-nums leading-none">
-            <Users className="w-3.5 h-3.5 shrink-0" />
-            <span>{joinedPlayersCount}</span>
-          </div>
-          <span className="text-[8.5px] font-bold text-[#94A3B8] leading-tight">منضمون</span>
+          {isHost ? (
+            <>
+              <div className="flex items-center gap-1 text-[#F59E0B] font-mono text-sm font-black tabular-nums leading-none">
+                <Users className="w-3.5 h-3.5 shrink-0" />
+                <span>{joinedPlayersCount}</span>
+              </div>
+              <span className="text-[8.5px] font-bold text-[#94A3B8] leading-tight">منضمون</span>
+            </>
+          ) : (
+            <>
+              <Swords className="w-4 h-4 text-[#F59E0B]" />
+              <span className="text-[8.5px] font-black text-[#F59E0B] leading-tight">استعداد</span>
+            </>
+          )}
         </>
       )}
       {phase === 'voting' && (
         <>
-          <div className="flex items-center gap-1 text-[#38BDF8] font-mono text-sm sm:text-base font-black tabular-nums leading-none">
-            <Users className="w-3.5 h-3.5 shrink-0" />
-            <span>{liveVoteCount}</span>
-          </div>
-          <span className="text-[8.5px] font-bold text-[#94A3B8] leading-tight">تصويت حي</span>
+          {isHost ? (
+            <>
+              <div className="flex items-center gap-1 text-[#38BDF8] font-mono text-sm sm:text-base font-black tabular-nums leading-none">
+                <Users className="w-3.5 h-3.5 shrink-0" />
+                <span>{liveVoteCount}</span>
+              </div>
+              <span className="text-[8.5px] font-bold text-[#94A3B8] leading-tight">تصويت حي</span>
+            </>
+          ) : hasVoted ? (
+            <>
+              <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
+              <span className="text-[8.5px] font-black text-[#10B981] leading-tight">تم صوتك</span>
+            </>
+          ) : (
+            <>
+              <Zap className="w-4 h-4 text-[#38BDF8]" />
+              <span className="text-[8.5px] font-black text-[#38BDF8] leading-tight">صوّت الآن</span>
+            </>
+          )}
         </>
       )}
       {phase === 'result' && (
@@ -109,7 +136,7 @@ const PhaseStatusEmblem: React.FC<{
       )}
     </div>
   );
-};
+});
 
 export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
   onExitBattle,
@@ -127,16 +154,18 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isBooting, setIsBooting] = useState<boolean>(true);
 
-  // Real-time session players (`sessions/{sessionId}/players`)
+  // HOST-ONLY real-time session players (`sessions/{sessionId}/players`) — NEVER subscribed by students!
   const [sessionPlayers, setSessionPlayers] = useState<SessionPlayersSnapshot>({
     playersMap: {},
     playersList: [],
   });
-  const [playersLoadedSessionId, setPlayersLoadedSessionId] = useState<string>('');
+  // Student's own registration state (verified from sessionStorage or single-leaf one-shot check — 0 live listeners!)
+  const [studentSelfProfile, setStudentSelfProfile] = useState<BattlePlayerProfile | null>(null);
+  const [studentSelfCheckedSessionId, setStudentSelfCheckedSessionId] = useState<string>('');
   const [isRegistering, setIsRegistering] = useState<boolean>(false);
   const [registrationError, setRegistrationError] = useState<string | null>(null);
 
-  // Live isolated wave votes (`sessions/{sessionId}/votes/wave_{waveIndex}`)
+  // HOST-ONLY live wave votes (`sessions/{sessionId}/votes/wave_{waveIndex}`) — NEVER subscribed by students!
   const [liveVotes, setLiveVotes] = useState<WaveVotesSnapshot>({
     voterMap: {},
     voteDetailsMap: {},
@@ -145,10 +174,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     percentages: { A: 0, B: 0, C: 0 },
   });
 
-  // All 8 waves' votes (subscribed ONLY in `finished` phase for Leaderboard)
-  const [allSessionVotes, setAllSessionVotes] = useState<AllSessionVotesMap>({});
-
-  // Optimistic student choice for current (sessionId + waveIndex)
+  // Student's local locked choice for current (sessionId + waveIndex) backed by sessionStorage
   const [pendingVote, setPendingVote] = useState<{
     key: string;
     choice: VoteOptionKey;
@@ -181,8 +207,21 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
   } | null>(null);
 
   const lastAnimatedAttackIdRef = useRef<string>('');
+  const fxCleanupTimerRef = useRef<number | null>(null);
+  const isMountedRef = useRef<boolean>(true);
 
-  // 1. Subscribe to Firebase `.info/connected` and Single Source of Truth `battleState`
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (fxCleanupTimerRef.current !== null) {
+        window.clearTimeout(fxCleanupTimerRef.current);
+        fxCleanupTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  // 1. ALL CLIENTS (1 single DB listener!): Subscribe to `.info/connected` and Single Source of Truth `battleState`
   useEffect(() => {
     if (!isRealtimeDbReady()) {
       setDbReady(false);
@@ -194,16 +233,18 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     setDbReady(true);
 
     const unsubConn = subscribeConnectionStatus((connected) => {
-      setIsConnected(connected);
+      if (isMountedRef.current) setIsConnected(connected);
     });
 
     const unsubState = subscribeBattleState(
       (nextState) => {
+        if (!isMountedRef.current) return;
         setBattle(nextState);
         setSyncError(null);
         setIsBooting(false);
       },
       (err) => {
+        if (!isMountedRef.current) return;
         setSyncError(err.message || 'تعذر الاتصال بقاعدة البيانات اللحظية.');
         setIsBooting(false);
       }
@@ -215,28 +256,103 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     };
   }, []);
 
-  // 2. Subscribe to registered players in current session: `sessions/{sessionId}/players`
+  // 2. HOST-ONLY: Subscribe to registered players (`sessions/{sessionId}/players`) ONLY in `lobby` & `voting`!
+  // Students NEVER subscribe to the `players` collection (eliminates 40x40 fan-out reads!).
+  const shouldHostSubscribePlayers =
+    dbReady &&
+    isPresenterUnlocked &&
+    Boolean(battle.sessionId) &&
+    battle.sessionId !== 'boot' &&
+    (battle.phase === 'lobby' || battle.phase === 'voting');
+
   useEffect(() => {
-    if (!dbReady || !battle.sessionId || battle.sessionId === 'boot') {
+    if (!shouldHostSubscribePlayers) {
       setSessionPlayers({ playersMap: {}, playersList: [] });
-      setPlayersLoadedSessionId('');
       return;
     }
 
     const activeSid = battle.sessionId;
     const unsubPlayers = subscribeSessionPlayers(activeSid, (snap) => {
-      setSessionPlayers(snap);
-      setPlayersLoadedSessionId(activeSid);
+      if (isMountedRef.current) {
+        setSessionPlayers(snap);
+      }
     });
 
     return () => {
       unsubPlayers();
     };
-  }, [dbReady, battle.sessionId]);
+  }, [shouldHostSubscribePlayers, battle.sessionId]);
 
-  // 3. Subscribe to isolated wave votes path: `sessions/{sessionId}/votes/wave_{waveIndex}`
+  // 2B. STUDENT-ONLY (Zero live listeners!): Resolve own registration from `sessionStorage`
+  // or a single one-shot leaf read of `sessions/{sessionId}/players/{voterId}` on reload.
   useEffect(() => {
-    if (!dbReady || !battle.sessionId || battle.sessionId === 'boot') {
+    if (isPresenterUnlocked || !battle.sessionId || battle.sessionId === 'boot') {
+      return;
+    }
+
+    const activeSid = battle.sessionId;
+    const localProfile = getSavedPlayerProfile();
+
+    if (localProfile && localProfile.lastSessionId === activeSid) {
+      setStudentSelfProfile({
+        voterId: localProfile.voterId,
+        name: localProfile.name,
+        avatarId: localProfile.avatarId,
+        joinedAt: 0,
+      });
+      setStudentSelfCheckedSessionId(activeSid);
+      return;
+    }
+
+    if (!dbReady) {
+      setStudentSelfProfile(null);
+      setStudentSelfCheckedSessionId(activeSid);
+      return;
+    }
+
+    let cancelled = false;
+    fetchSinglePlayerProfile(activeSid, voterId)
+      .then((profile) => {
+        if (cancelled || !isMountedRef.current) return;
+        if (profile) {
+          savePlayerProfile({
+            voterId: profile.voterId,
+            name: profile.name,
+            avatarId: profile.avatarId,
+            lastSessionId: activeSid,
+          });
+          setSavedLocalProfile({
+            voterId: profile.voterId,
+            name: profile.name,
+            avatarId: profile.avatarId,
+            lastSessionId: activeSid,
+          });
+        }
+        setStudentSelfProfile(profile);
+        setStudentSelfCheckedSessionId(activeSid);
+      })
+      .catch(() => {
+        if (cancelled || !isMountedRef.current) return;
+        setStudentSelfProfile(null);
+        setStudentSelfCheckedSessionId(activeSid);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [dbReady, isPresenterUnlocked, battle.sessionId, voterId]);
+
+  // 3. HOST-ONLY: Subscribe to live wave votes (`sessions/{sessionId}/votes/wave_{waveIndex}`) ONLY during `voting`!
+  // Students NEVER subscribe to `votes` (eliminates 40x10x40 fan-out reads!).
+  const shouldHostSubscribeVotes =
+    dbReady &&
+    isPresenterUnlocked &&
+    Boolean(battle.sessionId) &&
+    battle.sessionId !== 'boot' &&
+    battle.phase === 'voting';
+
+  useEffect(() => {
+    if (!shouldHostSubscribeVotes) {
       setLiveVotes({
         voterMap: {},
         voteDetailsMap: {},
@@ -248,47 +364,32 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     }
 
     const unsubVotes = subscribeWaveVotes(battle.sessionId, battle.waveIndex, (snap) => {
-      setLiveVotes(snap);
+      if (isMountedRef.current) {
+        setLiveVotes(snap);
+      }
     });
 
     return () => {
       unsubVotes();
     };
-  }, [dbReady, battle.sessionId, battle.waveIndex]);
+  }, [shouldHostSubscribeVotes, battle.sessionId, battle.waveIndex]);
 
-  // 4. Subscribe to ALL session votes ONLY in `finished` phase for Leaderboard ranking
-  useEffect(() => {
-    if (
-      !dbReady ||
-      battle.phase !== 'finished' ||
-      !battle.sessionId ||
-      battle.sessionId === 'boot'
-    ) {
-      setAllSessionVotes({});
-      return;
-    }
-
-    const unsubAllVotes = subscribeAllSessionVotes(battle.sessionId, (votesMap) => {
-      setAllSessionVotes(votesMap);
-    });
-
-    return () => {
-      unsubAllVotes();
-    };
-  }, [dbReady, battle.phase, battle.sessionId]);
-
-  // 5. Clear optimistic pending vote & old popups whenever session or wave changes
+  // 4. Sync student's local locked choice from `sessionStorage` whenever session or wave changes
   const currentWaveKey = `${battle.sessionId}_${battle.waveIndex}`;
   useEffect(() => {
-    setPendingVote(null);
+    const restored =
+      battle.sessionId && battle.sessionId !== 'boot'
+        ? getSavedStudentWaveVote(battle.sessionId, battle.waveIndex)
+        : null;
+    setPendingVote(restored ? { key: currentWaveKey, choice: restored } : null);
     setIsSubmittingVote(false);
     if (battle.phase === 'lobby' || battle.phase === 'voting') {
       setKnightDamagePopup(null);
       setBookDamagePopup(null);
     }
-  }, [currentWaveKey, battle.phase]);
+  }, [currentWaveKey, battle.sessionId, battle.waveIndex, battle.phase]);
 
-  // 6. Fire synchronized combat animation ONCE per unique `attackEventId`
+  // 5. Fire synchronized combat animation ONCE per unique `attackEventId` (leak-free timer ref)
   const latestAttackId =
     battle.phase === 'result' && battle.lastResolution
       ? battle.lastResolution.attackEventId
@@ -341,7 +442,12 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
       });
     }
 
-    const fxCleanupTimer = window.setTimeout(() => {
+    if (fxCleanupTimerRef.current !== null) {
+      window.clearTimeout(fxCleanupTimerRef.current);
+    }
+    fxCleanupTimerRef.current = window.setTimeout(() => {
+      fxCleanupTimerRef.current = null;
+      if (!isMountedRef.current) return;
       setShakeMode('none');
       setKnightAnim('idle');
       setBookAnim('idle');
@@ -350,18 +456,15 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     }, 1120);
 
     return () => {
-      window.clearTimeout(fxCleanupTimer);
+      if (fxCleanupTimerRef.current !== null) {
+        window.clearTimeout(fxCleanupTimerRef.current);
+        fxCleanupTimerRef.current = null;
+      }
     };
   }, [latestAttackId, battle.lastResolution]);
 
-  // Compute deterministic leaderboard for finished phase (handles 40+ players in <1ms)
-  const leaderboard = useMemo(
-    () =>
-      battle.phase === 'finished'
-        ? computeLeaderboard(sessionPlayers.playersMap, allSessionVotes)
-        : [],
-    [battle.phase, sessionPlayers.playersMap, allSessionVotes]
-  );
+  // Leaderboard comes directly from Host-aggregated `battle.finalLeaderboard` (ZERO extra reads!)
+  const leaderboard = battle.phase === 'finished' ? battle.finalLeaderboard : [];
 
   // Player registration handler
   const handleRegisterPlayer = async (name: string, avatarId: BattleAvatarId) => {
@@ -375,6 +478,9 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
         name,
         avatarId,
       });
+      if (!isMountedRef.current) return;
+      setStudentSelfProfile(registered);
+      setStudentSelfCheckedSessionId(battle.sessionId);
       setSavedLocalProfile({
         voterId: registered.voterId,
         name: registered.name,
@@ -382,11 +488,12 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
         lastSessionId: battle.sessionId,
       });
     } catch (err) {
+      if (!isMountedRef.current) return;
       setRegistrationError(
         err instanceof Error ? err.message : 'تعذر تسجيل اللاعب، حاول مرة أخرى.'
       );
     } finally {
-      setIsRegistering(false);
+      if (isMountedRef.current) setIsRegistering(false);
     }
   };
 
@@ -456,23 +563,38 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     if (!isPresenterUnlocked || isActionBusy) return;
     setIsActionBusy(true);
     try {
+      if (fxCleanupTimerRef.current !== null) {
+        window.clearTimeout(fxCleanupTimerRef.current);
+        fxCleanupTimerRef.current = null;
+      }
       lastAnimatedAttackIdRef.current = '';
+      setShakeMode('none');
+      setKnightAnim('idle');
+      setBookAnim('idle');
+      setShowCjStrike(null);
+      setShowSmokeShockwave(null);
       setKnightDamagePopup(null);
       setBookDamagePopup(null);
       setPendingVote(null);
       await presenterResetBattle(PRESENTER_PIN);
-      setResetConfirmOpen(false);
+      if (isMountedRef.current) setResetConfirmOpen(false);
     } catch (err) {
-      setSyncError(err instanceof Error ? err.message : 'تعذر إعادة تعيين اللعبة.');
+      if (isMountedRef.current) {
+        setSyncError(err instanceof Error ? err.message : 'تعذر إعادة تعيين اللعبة.');
+      }
     } finally {
-      setIsActionBusy(false);
+      if (isMountedRef.current) setIsActionBusy(false);
     }
   };
 
-  // Student Vote Action (isolated path + strictly one vote per wave + responseMs)
-  const savedVoteFromDb: VoteOptionKey | null = liveVotes.voterMap[voterId] ?? null;
+  // Student Vote Action (isolated path + strictly one vote per wave + local sessionStorage lock)
+  const savedVoteFromHostOrLocal: VoteOptionKey | null = isPresenterUnlocked
+    ? liveVotes.voterMap[voterId] ?? null
+    : pendingVote?.key === currentWaveKey
+    ? pendingVote.choice
+    : null;
   const lockedChoice: VoteOptionKey | null =
-    savedVoteFromDb ?? (pendingVote?.key === currentWaveKey ? pendingVote.choice : null);
+    savedVoteFromHostOrLocal ?? (pendingVote?.key === currentWaveKey ? pendingVote.choice : null);
 
   const handleVoteOption = async (choice: VoteOptionKey) => {
     if (
@@ -494,24 +616,29 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
         choice,
         waveOpenedAt: battle.waveOpenedAt,
       });
+      if (!isMountedRef.current) return;
       if (res.savedChoice) {
+        saveStudentWaveVote(battle.sessionId, battle.waveIndex, res.savedChoice);
         setPendingVote({ key: currentWaveKey, choice: res.savedChoice });
       }
     } catch {
-      setPendingVote(null);
+      if (isMountedRef.current) setPendingVote(null);
     } finally {
-      setIsSubmittingVote(false);
+      if (isMountedRef.current) setIsSubmittingVote(false);
     }
   };
 
-  const registeredPlayer = sessionPlayers.playersMap[voterId] ?? null;
-  const isPlayersSnapshotReady =
-    battle.sessionId !== 'boot' && playersLoadedSessionId === battle.sessionId;
+  const registeredPlayer: BattlePlayerProfile | null = isPresenterUnlocked
+    ? sessionPlayers.playersMap[voterId] ?? null
+    : studentSelfProfile;
+  const isStudentRegistrationReady =
+    isPresenterUnlocked ||
+    (battle.sessionId !== 'boot' && studentSelfCheckedSessionId === battle.sessionId);
   const needsRegistration =
     !isBooting &&
     !isPresenterUnlocked &&
     battle.phase !== 'finished' &&
-    isPlayersSnapshotReady &&
+    isStudentRegistrationReady &&
     registeredPlayer === null;
 
   const isReturningPlayer = Boolean(
@@ -556,10 +683,14 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
       : `🏏 ضربة Big Smoke بالمضرب! (${activeResolution.correctPercentage}% صواب من ${activeResolution.totalVotes} صوت) ← CJ -${activeResolution.knightDamageTaken} HP`
     : battle.phase === 'voting'
     ? lockedChoice
-      ? `تم تسجيل إجابتك (${lockedChoice}) — عدد المصوتين الآن: ${liveVotes.totalVotes}`
+      ? isPresenterUnlocked
+        ? `تم تسجيل إجابتك (${lockedChoice}) — عدد المصوتين الآن: ${liveVotes.totalVotes}`
+        : `تم تسجيل إجابتك (${lockedChoice}) بنجاح — بانتظار حسم المُقدّم للسؤال...`
       : isFinalWave
       ? 'السؤال العاشر الحاسم مفتوح الآن! ساعد CJ قبل حسم المُقدّم.'
-      : `التصويت مفتوح الآن — اختر إجابتك (المصوتون حتى الآن: ${liveVotes.totalVotes})`
+      : isPresenterUnlocked
+      ? `التصويت مفتوح الآن — عدد المصوتين حتى الآن: ${liveVotes.totalVotes}`
+      : 'التصويت مفتوح الآن — اختر إجابتك باللمس (A / B / C)'
     : battle.phase === 'finished'
     ? 'انتهت جميع الأسئلة العشرة — لوحة الترتيب النهائية ثابتة حتى إعادة التعيين من المُقدّم.'
     : 'ساحة معركة المعايير — CJ (بطل المعايير) ضد Big Smoke (زعيم الفوضى)';
@@ -639,6 +770,16 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
       ? 'heavy'
       : shakeMode;
 
+  const activeListenerPaths = useMemo(() => {
+    const paths: string[] = [];
+    if (dbReady) paths.push('battleState');
+    if (shouldHostSubscribePlayers) paths.push(`sessions/${battle.sessionId}/players`);
+    if (shouldHostSubscribeVotes) {
+      paths.push(`sessions/${battle.sessionId}/votes/wave_${battle.waveIndex}`);
+    }
+    return paths;
+  }, [dbReady, shouldHostSubscribePlayers, shouldHostSubscribeVotes, battle.sessionId, battle.waveIndex]);
+
   const avgAccuracy =
     battle.history.length > 0
       ? Math.round(
@@ -649,29 +790,19 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
   return (
     <div
       dir="rtl"
+      data-role={isPresenterUnlocked ? 'host' : 'student'}
+      data-firebase-listener-count={activeListenerPaths.length}
+      data-firebase-listeners={activeListenerPaths.join(',')}
       className="relative w-screen max-w-[100vw] h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#08090d] text-[#F8FAFC] flex flex-col p-1.5 sm:p-2.5 lg:px-5 lg:py-2.5 gap-1.5 sm:gap-2 select-none animate-fadeIn"
     >
-      {/* FULL DARK FANTASY ATMOSPHERIC BACKDROP */}
+      {/* LIGHTWEIGHT STATIC RADIAL BACKDROP (Zero full-screen animated blur-3xl for 60fps mobile!) */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse at 50% 0%, rgba(30,41,59,0.42) 0%, rgba(8,9,13,0.98) 65%)',
+            'radial-gradient(ellipse at 50% 0%, rgba(30,41,59,0.45) 0%, rgba(8,9,13,0.98) 65%), radial-gradient(circle at 20% 22%, rgba(147,51,234,0.12) 0%, transparent 45%), radial-gradient(circle at 80% 22%, rgba(56,189,248,0.12) 0%, transparent 45%)',
         }}
       />
-      <div
-        className="pointer-events-none absolute -inset-x-10 top-10 h-64 blur-3xl animate-fog-drift"
-        style={{
-          background:
-            'linear-gradient(90deg, rgba(147,51,234,0.16) 0%, rgba(15,23,42,0.08) 50%, rgba(56,189,248,0.16) 100%)',
-        }}
-      />
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <span className="absolute top-[22%] right-[16%] w-1.5 h-1.5 rounded-full bg-[#38BDF8] shadow-[0_0_10px_#38BDF8] animate-mote-1" />
-        <span className="absolute top-[36%] left-[18%] w-1.5 h-1.5 rounded-full bg-[#C084FC] shadow-[0_0_10px_#C084FC] animate-mote-2" />
-        <span className="absolute top-[48%] right-[35%] w-1 h-1 rounded-full bg-[#E0F2FE] shadow-[0_0_8px_#E0F2FE] animate-mote-3" />
-        <span className="absolute top-[28%] left-[42%] w-1 h-1 rounded-full bg-[#F87171] shadow-[0_0_8px_#F87171] animate-mote-4" />
-      </div>
 
       {/* =================================================================
           MODE A: PLAYER REGISTRATION GATE (BEFORE ENTERING BATTLE)
@@ -709,7 +840,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             initialName={savedLocalProfile?.name ?? ''}
             initialAvatarId={savedLocalProfile?.avatarId ?? defaultAvatarId}
             isReturningPlayer={isReturningPlayer}
-            joinedCount={sessionPlayers.playersList.length}
+            joinedCount={isPresenterUnlocked ? sessionPlayers.playersList.length : null}
             isConnected={isConnected}
             isSubmitting={isRegistering}
             errorText={registrationError || syncError}
@@ -956,8 +1087,10 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
 
               <PhaseStatusEmblem
                 phase={battle.phase}
+                isHost={isPresenterUnlocked}
                 liveVoteCount={liveVotes.totalVotes}
                 joinedPlayersCount={sessionPlayers.playersList.length}
+                hasVoted={lockedChoice !== null}
               />
 
               <div className="min-w-0 w-full space-y-0.5">
@@ -1004,7 +1137,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
 
           {/* BOTTOM SECTION (ZERO-CLIPPING ADAPTIVE PANEL): LOBBY ROSTER OR ACTIVE QUESTION */}
           <section className="relative z-10 shrink-0 w-full min-h-[214px] sm:min-h-[238px] max-h-[46%] rounded-2xl bg-[#0e111b]/95 border border-[#252b44] px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_-4px_24px_rgba(0,0,0,0.6)] flex flex-col justify-between gap-1.5 sm:gap-2 overflow-hidden">
-            {!isDevPreview && (isBooting || (!isPresenterUnlocked && !isPlayersSnapshotReady)) ? (
+            {!isDevPreview && (isBooting || (!isPresenterUnlocked && !isStudentRegistrationReady)) ? (
               <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center">
                 <Wifi className="w-6 h-6 text-[#38BDF8] animate-pulse" />
                 <p className="text-xs sm:text-sm font-bold text-[#CBD5E1]">
@@ -1048,11 +1181,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                       تم تسجيلك بنجاح — بانتظار بدء المعركة من المُقدّم...
                     </h2>
                     <p className="text-[11px] sm:text-xs text-[#94A3B8] max-w-md">
-                      المنضمون معك في الساحة الآن:{' '}
-                      <strong className="text-[#38BDF8] font-mono">
-                        {sessionPlayers.playersList.length}
-                      </strong>{' '}
-                      لاعباً. أبقِ هذه الشاشة مفتوحة وسيبدأ السؤال الأول فور ضغط المُقدّم!
+                      أنت جاهز في الساحة عبر التزامن اللحظي — أبقِ هذه الشاشة مفتوحة وسيبدأ السؤال الأول فور ضغط المُقدّم!
                     </p>
                   </div>
                 )}

@@ -305,6 +305,11 @@ export const CjFighterRig: React.FC<FighterRigProps> = React.memo(
               <stop offset="58%" stopColor="#34D399" stopOpacity={0.22 + effectiveDom * 0.2} />
               <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
             </radialGradient>
+            <radialGradient id="cjBodyHalo" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#10B981" stopOpacity={0.34 + effectiveDom * 0.22} />
+              <stop offset="65%" stopColor="#34D399" stopOpacity={0.12 + effectiveDom * 0.1} />
+              <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+            </radialGradient>
           </defs>
 
           {/* Ground Shadow anchored at (120, 258) — tracks root X & stretches beneath KO body */}
@@ -380,14 +385,13 @@ export const CjFighterRig: React.FC<FighterRigProps> = React.memo(
               transition={rootTransition}
               style={{
                 ...ZERO_PIVOT,
-                filter:
-                  state === 'ko'
-                    ? 'grayscale(0.72) brightness(0.8)'
-                    : isLeading || state === 'victory'
-                    ? `drop-shadow(0 0 ${8 + Math.round(effectiveDom * 10)}px rgba(16,185,129,0.55))`
-                    : 'drop-shadow(0 6px 10px rgba(0,0,0,0.65))',
+                opacity: state === 'ko' ? 0.72 : 1,
               }}
             >
+              {/* GPU-composited radial dominance halo (replaces expensive CSS filter: drop-shadow) */}
+              {(isLeading || state === 'victory') && (
+                <ellipse cx={0} cy={-118} rx={68} ry={92} fill="url(#cjBodyHalo)" />
+              )}
               {/* LAYER 1: BACK ARM (Rendered behind legs & torso, follows torso breathing/lean!) */}
               <g transform="translate(0, -86)">
                 <motion.g animate={torsoAnimate} transition={limbTransition} style={ZERO_PIVOT}>
@@ -906,6 +910,17 @@ export const BigSmokeFighterRig: React.FC<FighterRigProps> = React.memo(
               <stop offset="58%" stopColor="#991B1B" stopOpacity={0.28 + effectiveDom * 0.22} />
               <stop offset="100%" stopColor="#EF4444" stopOpacity="0" />
             </radialGradient>
+            <radialGradient id="smokeBodyHalo" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#EF4444" stopOpacity={0.36 + effectiveDom * 0.24} />
+              <stop offset="65%" stopColor="#B91C1C" stopOpacity={0.14 + effectiveDom * 0.12} />
+              <stop offset="100%" stopColor="#EF4444" stopOpacity="0" />
+            </radialGradient>
+            <linearGradient id="smokeBatGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#EF4444" stopOpacity="0" />
+              <stop offset="35%" stopColor="#EF4444" stopOpacity="0.45" />
+              <stop offset="85%" stopColor="#F97316" stopOpacity="0.55" />
+              <stop offset="100%" stopColor="#FDE047" stopOpacity="0.18" />
+            </linearGradient>
           </defs>
 
           {/* Heavy Ground Shadow anchored at (130, 266) — tracks root X & stretches beneath KO body */}
@@ -981,14 +996,13 @@ export const BigSmokeFighterRig: React.FC<FighterRigProps> = React.memo(
               transition={rootTransition}
               style={{
                 ...ZERO_PIVOT,
-                filter:
-                  state === 'ko'
-                    ? 'grayscale(0.72) brightness(0.8)'
-                    : isDominating || state === 'victory'
-                    ? `drop-shadow(0 0 ${10 + Math.round(effectiveDom * 12)}px rgba(239,68,68,0.62))`
-                    : 'drop-shadow(0 8px 12px rgba(0,0,0,0.72))',
+                opacity: state === 'ko' ? 0.72 : 1,
               }}
             >
+              {/* GPU-composited crimson boss dominance halo (replaces expensive CSS filter: drop-shadow) */}
+              {(isDominating || state === 'victory') && (
+                <ellipse cx={2} cy={-126} rx={82} ry={102} fill="url(#smokeBodyHalo)" />
+              )}
               {/* LAYER 1: BACK ARM (Behind torso, child of torso motion — shoulder +28, -62) */}
               <g transform="translate(0, -88)">
                 <motion.g animate={torsoAnimate} transition={limbTransition} style={ZERO_PIVOT}>
@@ -1229,12 +1243,18 @@ export const BigSmokeFighterRig: React.FC<FighterRigProps> = React.memo(
                             <motion.g animate={wristBatAnimate} transition={limbTransition} style={ZERO_PIVOT}>
                               {/* Baseball Bat extending along +X from handle (-16,0) to barrel (+96,0) */}
                               {(isDominating || state === 'attack' || state === 'victory') && (
-                                <path
-                                  d="M 8 -7 L 94 -13 L 94 13 L 8 7 Z"
-                                  fill="#EF4444"
-                                  opacity={state === 'attack' ? 0.55 : 0.34 + effectiveDom * 0.28}
-                                  style={{ filter: 'blur(6px)' }}
-                                />
+                                <g opacity={state === 'attack' ? 0.85 : 0.45 + effectiveDom * 0.35}>
+                                  <path
+                                    d="M 4 -11 L 101 -19 Q 108 -14 108 0 Q 108 14 101 19 L 4 11 Z"
+                                    fill="url(#smokeBatGlow)"
+                                    opacity={0.42}
+                                  />
+                                  <path
+                                    d="M 8 -7.5 L 96 -14 Q 103 -10 103 0 Q 103 10 96 14 L 8 7.5 Z"
+                                    fill="url(#smokeBatGlow)"
+                                    opacity={0.78}
+                                  />
+                                </g>
                               )}
                               <path
                                 d="M -18 -4.5 L 12 -5 L 88 -10.5 Q 99 -10.5 99 0 Q 99 10.5 88 10.5 L 12 5 L -18 4.5 Q -23 3.5 -23 0 Q -23 -3.5 -18 -4.5 Z"

@@ -1,0 +1,144 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "battleState": {
+      ".read": true,
+      ".write": true,
+      ".validate": "newData.hasChildren(['sessionId', 'phase', 'waveIndex', 'knightHp', 'bookHp', 'knightWins', 'bookWins', 'finalOutcome', 'updatedAt'])",
+      "sessionId": {
+        ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 64"
+      },
+      "phase": {
+        ".validate": "newData.isString() && (newData.val() == 'lobby' || newData.val() == 'voting' || newData.val() == 'result' || newData.val() == 'finished')"
+      },
+      "waveIndex": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9"
+      },
+      "waveOpenedAt": {
+        ".validate": "newData.isNumber() && newData.val() >= 0"
+      },
+      "knightHp": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+      },
+      "bookHp": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+      },
+      "knightWins": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+      },
+      "bookWins": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+      },
+      "resolvedWaveIndices": {
+        "$waveKey": {
+          ".validate": "newData.isBoolean()"
+        }
+      },
+      "finalOutcome": {
+        ".validate": "newData.isString() && (newData.val() == 'ongoing' || newData.val() == 'knight-win' || newData.val() == 'book-win' || newData.val() == 'draw')"
+      },
+      "lastResolution": {
+        ".validate": "newData.hasChildren(['attackEventId', 'waveIndex', 'finalOutcome', 'attacker', 'struckTarget', 'damage', 'correctPercentage', 'totalVotes', 'resolvedAt'])"
+      },
+      "history": {
+        "$idx": {
+          ".validate": "newData.hasChildren(['waveId', 'attacker', 'damage', 'correctPercentage'])"
+        }
+      },
+      "finalLeaderboard": {
+        "$idx": {
+          ".validate": "newData.hasChildren(['rank', 'voterId', 'name', 'avatarId', 'correctCount', 'wrongCount', 'totalResponseMs'])",
+          "rank": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 200"
+          },
+          "voterId": {
+            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 48"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 20"
+          },
+          "avatarId": {
+            ".validate": "newData.isString() && newData.val().matches(/^(pale-knight|digital-mage|armored-guardian|smart-scout|standards-hunter)$/)"
+          },
+          "correctCount": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+          },
+          "wrongCount": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+          },
+          "totalResponseMs": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 36000000"
+          },
+          "joinedAt": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "updatedAt": {
+        ".validate": "newData.isNumber() && newData.val() > 0"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "sessions": {
+      "$sessionId": {
+        ".validate": "$sessionId.length >= 4 && $sessionId.length <= 64",
+        "players": {
+          ".read": true,
+          "$voterId": {
+            ".write": "!data.exists() && newData.exists() && root.child('battleState/sessionId').val() == $sessionId",
+            ".validate": "newData.hasChildren(['voterId', 'name', 'avatarId', 'joinedAt'])",
+            "voterId": {
+              ".validate": "newData.isString() && newData.val() == $voterId && newData.val().length >= 2 && newData.val().length <= 48"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 20"
+            },
+            "avatarId": {
+              ".validate": "newData.isString() && newData.val().matches(/^(pale-knight|digital-mage|armored-guardian|smart-scout|standards-hunter)$/)"
+            },
+            "joinedAt": {
+              ".validate": "newData.isNumber() && newData.val() > 0"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "votes": {
+          ".read": true,
+          "$waveKey": {
+            ".validate": "$waveKey.matches(/^wave_[0-9]$/)",
+            "$voterId": {
+              ".write": "!data.exists() && newData.exists() && root.child('battleState/sessionId').val() == $sessionId && root.child('battleState/phase').val() == 'voting'",
+              ".validate": "newData.hasChildren(['choice', 'isCorrect', 'responseMs', 'votedAt'])",
+              "choice": {
+                ".validate": "newData.isString() && (newData.val() == 'A' || newData.val() == 'B' || newData.val() == 'C')"
+              },
+              "isCorrect": {
+                ".validate": "newData.isBoolean()"
+              },
+              "responseMs": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3600000"
+              },
+              "votedAt": {
+                ".validate": "newData.isNumber() && newData.val() > 0"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

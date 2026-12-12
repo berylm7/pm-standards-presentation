@@ -35,7 +35,7 @@ export const PlayerRegistrationCard: React.FC<{
   initialName: string;
   initialAvatarId: BattleAvatarId;
   isReturningPlayer: boolean;
-  joinedCount: number;
+  joinedCount: number | null;
   isConnected: boolean;
   isSubmitting: boolean;
   errorText: string | null;
@@ -99,7 +99,11 @@ export const PlayerRegistrationCard: React.FC<{
               </h2>
               <p className="text-[11px] text-[#94A3B8] mt-0.5 flex items-center gap-1.5">
                 <Users className="w-3 h-3 text-[#10B981] shrink-0" />
-                <span>المنضمون الآن: {joinedCount} لاعباً</span>
+                <span>
+                  {joinedCount !== null
+                    ? `المنضمون الآن: ${joinedCount} لاعباً`
+                    : 'سجّل اسمك وشخصيتك للمنافسة اللحظية (10 أسئلة)'}
+                </span>
               </p>
             </div>
           </div>

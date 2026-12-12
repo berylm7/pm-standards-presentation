@@ -28,7 +28,11 @@ import {
   ReferencesSummaryPanel,
   CleanVisualFallback,
 } from './AnimatedSvgDiagrams';
-import { BattleOfStandardsGame } from './BattleOfStandardsGame';
+const LazyBattleOfStandardsGame = React.lazy(() =>
+  import('./BattleOfStandardsGame').then((m) => ({
+    default: m.BattleOfStandardsGame,
+  }))
+);
 import {
   Sparkles,
   BookOpen,
@@ -62,13 +66,26 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
   onOpenOverview,
   onGoToBattle,
 }) => {
-  // Full-stage Immersive Dark Fantasy Game Slide (Battle of Standards — UNTOUCHED!)
+  // Full-stage Immersive Game Slide (lazy-loaded so Slides 1–17 stay fast on mobile 4G!)
   if (slide.layout === 'battle-game') {
     return (
-      <BattleOfStandardsGame
-        onExitBattle={onExitBattle}
-        onOpenOverview={onOpenOverview}
-      />
+      <React.Suspense
+        fallback={
+          <div
+            dir="rtl"
+            className="w-full h-full min-h-[100dvh] bg-[#0B0F17] flex flex-col items-center justify-center gap-3 text-center px-4"
+          >
+            <div className="w-10 h-10 rounded-full border-2 border-[#38BDF8]/30 border-t-[#38BDF8] animate-spin" />
+            <p className="text-sm font-black text-white">جاري تجهيز ساحة معركة المعايير...</p>
+            <p className="text-xs text-[#94A3B8]">تحميل الشخصيات ونظام التزامن اللحظي</p>
+          </div>
+        }
+      >
+        <LazyBattleOfStandardsGame
+          onExitBattle={onExitBattle}
+          onOpenOverview={onOpenOverview}
+        />
+      </React.Suspense>
     );
   }
 

@@ -203,11 +203,18 @@ const CjComboSmearVfx: React.FC<{ fxKey: string }> = ({ fxKey }) => (
     >
       <path
         d="M 185 88 Q 112 66 42 86"
+        stroke="#10B981"
+        strokeOpacity="0.28"
+        strokeWidth="22"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path
+        d="M 185 88 Q 112 66 42 86"
         stroke="#34D399"
         strokeWidth="12"
         strokeLinecap="round"
         fill="none"
-        style={{ filter: 'drop-shadow(0 0 10px #10B981)' }}
       />
       <path d="M 176 92 Q 112 76 52 90" stroke="#ECFDF5" strokeWidth="4.5" strokeLinecap="round" fill="none" />
       <polygon
@@ -231,10 +238,17 @@ const CjComboSmearVfx: React.FC<{ fxKey: string }> = ({ fxKey }) => (
       <path
         d="M 156 168 Q 52 132 58 32"
         stroke="#F59E0B"
+        strokeOpacity="0.26"
+        strokeWidth="28"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path
+        d="M 156 168 Q 52 132 58 32"
+        stroke="#F59E0B"
         strokeWidth="16"
         strokeLinecap="round"
         fill="none"
-        style={{ filter: 'drop-shadow(0 0 14px #F59E0B)' }}
       />
       <path
         d="M 148 160 Q 66 128 72 44"
@@ -280,10 +294,17 @@ const BigSmokeBatSwingVfx: React.FC<{ fxKey: string }> = ({ fxKey }) => (
       <path
         d="M 46 28 Q 168 38 194 148"
         stroke="#EF4444"
+        strokeOpacity="0.26"
+        strokeWidth="34"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path
+        d="M 46 28 Q 168 38 194 148"
+        stroke="#EF4444"
         strokeWidth="20"
         strokeLinecap="round"
         fill="none"
-        style={{ filter: 'drop-shadow(0 0 16px #EF4444)' }}
       />
       <path
         d="M 56 38 Q 158 48 182 142"
@@ -315,12 +336,21 @@ const BigSmokeBatSwingVfx: React.FC<{ fxKey: string }> = ({ fxKey }) => (
       <ellipse
         cx="140"
         cy="186"
+        rx="74"
+        ry="17"
+        fill="none"
+        stroke="#EF4444"
+        strokeOpacity="0.28"
+        strokeWidth="9"
+      />
+      <ellipse
+        cx="140"
+        cy="186"
         rx="68"
         ry="14"
         fill="rgba(239,68,68,0.18)"
         stroke="#F97316"
         strokeWidth="4.5"
-        style={{ filter: 'drop-shadow(0 0 10px #EF4444)' }}
       />
       <ellipse cx="140" cy="186" rx="44" ry="8" fill="none" stroke="#FDE047" strokeWidth="2.5" />
     </motion.g>
@@ -391,7 +421,7 @@ export const BattleArenaStage: React.FC<BattleArenaStageProps> = React.memo(({
             <div
               key={cjDamagePopup.key}
               dir="ltr"
-              className="absolute top-[22%] sm:top-[20%] left-1/2 z-40 pointer-events-none font-mono text-lg sm:text-2xl font-black text-[#EF4444] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
+              className="absolute top-[22%] sm:top-[20%] left-1/2 z-40 pointer-events-none font-mono text-lg sm:text-2xl font-black text-[#EF4444] [text-shadow:0_3px_8px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
             >
               {cjDamagePopup.label}
             </div>
@@ -416,7 +446,7 @@ export const BattleArenaStage: React.FC<BattleArenaStageProps> = React.memo(({
             <div
               key={smokeDamagePopup.key}
               dir="ltr"
-              className="absolute top-[22%] sm:top-[20%] left-1/2 z-40 pointer-events-none font-mono text-lg sm:text-2xl font-black text-[#10B981] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
+              className="absolute top-[22%] sm:top-[20%] left-1/2 z-40 pointer-events-none font-mono text-lg sm:text-2xl font-black text-[#10B981] [text-shadow:0_3px_8px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
             >
               {smokeDamagePopup.label}
             </div>

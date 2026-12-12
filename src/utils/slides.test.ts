@@ -467,4 +467,31 @@ test('Player registration validation, 5 avatars, and 40-player x 10-wave leaderb
       );
     }
   }
+
+  // Host-Aggregator pattern: advancing from Wave 10 embeds `finalLeaderboard` ONCE inside `battleState`
+  const wave10ResultState = {
+    ...createInitialBattleState('sess_host_agg'),
+    phase: 'result' as const,
+    waveIndex: 9,
+    knightWins: 7,
+    bookWins: 3,
+    knightHp: 64,
+    bookHp: 0,
+    finalOutcome: 'knight-win' as const,
+  };
+  assert.deepEqual(createInitialBattleState('sess_init').finalLeaderboard, []);
+
+  const finishedState = applyAdvanceFromResult(
+    wave10ResultState,
+    'sess_host_agg',
+    9,
+    999999,
+    lb
+  );
+  assert.ok(finishedState, 'Wave 10 advance must transition to finished');
+  assert.equal(finishedState.phase, 'finished');
+  assert.equal(finishedState.finalLeaderboard.length, 40);
+  assert.equal(finishedState.finalLeaderboard[0].voterId, 'v_2');
+  assert.equal(finishedState.finalLeaderboard[1].voterId, 'v_1');
+  assert.equal(finishedState.finalLeaderboard[2].voterId, 'v_3');
 });
