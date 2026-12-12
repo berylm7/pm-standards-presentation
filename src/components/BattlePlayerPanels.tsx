@@ -303,20 +303,20 @@ export const FinishedLeaderboardPanel: React.FC<{
           <div className="min-w-0">
             <h2 className="text-xs sm:text-base font-black text-[#FFFFFF] leading-tight truncate">
               {resolvedFinalOutcome === 'knight-win'
-                ? 'انتصار الفارس! تم القضاء على وحش الكتاب!'
+                ? 'انتصار CJ — بطل المعايير يقضي على Big Smoke!'
                 : resolvedFinalOutcome === 'draw'
-                ? 'تعادل ملحمي! (4 فوز للفارس مقابل 4 للكتاب)'
-                : 'فوز وحش الكتاب! هزيمة الفارس أمام الفوضى!'}
+                ? 'تعادل ملحمي! (4 فوز لـ CJ مقابل 4 لـ Big Smoke)'
+                : 'فوز Big Smoke — زعيم الفوضى يحسم المعركة بالمضرب!'}
             </h2>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] sm:text-xs font-bold text-[#94A3B8] tabular-nums mt-0.5">
               <span>
-                الفارس: <strong className="text-[#38BDF8] font-mono">{battle.knightWins}/{TOTAL_WAVES}</strong> ({battle.knightHp} HP)
+                CJ: <strong className="text-[#10B981] font-mono">{battle.knightWins}/{TOTAL_WAVES}</strong> ({battle.knightHp} HP)
               </span>
               <span>
-                الكتاب: <strong className="text-[#C084FC] font-mono">{battle.bookWins}/{TOTAL_WAVES}</strong> ({battle.bookHp} HP)
+                Big Smoke: <strong className="text-[#F97316] font-mono">{battle.bookWins}/{TOTAL_WAVES}</strong> ({battle.bookHp} HP)
               </span>
               <span>
-                الدقة: <strong className="text-[#10B981] font-mono">{avgAccuracy}%</strong>
+                الدقة: <strong className="text-[#38BDF8] font-mono">{avgAccuracy}%</strong>
               </span>
             </div>
           </div>

@@ -66,398 +66,165 @@ interface BattleOfStandardsGameProps {
 }
 
 /**
- * High-Precision Transparent Layered SVG: Pale-Masked Horned Knight
+ * CJ — Standards Champion Fighter Sprite (Right side of RTL Arena, flipped to face LEFT toward Big Smoke)
  */
-const PaleKnightSvg: React.FC<{
+const CjFighterSprite: React.FC<{
   state: 'idle' | 'attack' | 'hurt' | 'defeated';
   dominance: number;
-}> = ({ state, dominance }) => {
-  const isLeading = dominance > 0 && state !== 'defeated';
+  isWinner?: boolean;
+}> = ({ state, dominance, isWinner }) => {
+  const isLeading = (dominance > 0 || isWinner) && state !== 'defeated';
+  const effectiveDom = isWinner ? 1 : dominance;
   const animClass =
     state === 'attack'
-      ? 'animate-knight-attack'
+      ? 'animate-cj-attack'
       : state === 'hurt'
-      ? 'animate-knight-knockback'
+      ? 'animate-cj-hit'
       : state === 'defeated'
-      ? 'opacity-35 translate-y-5 rotate-12 grayscale transition-all duration-500'
-      : 'animate-knight-idle';
+      ? 'opacity-35 translate-y-6 rotate-[22deg] grayscale transition-all duration-700 ease-out'
+      : 'animate-cj-idle';
 
-  const glowStrength = 12 + Math.round(dominance * 22);
+  const glowStrength = 12 + Math.round(effectiveDom * 20);
 
   return (
-    <div className="relative flex items-center justify-center w-full h-full">
+    <div className="relative flex flex-col items-center justify-end w-full h-full pb-1 sm:pb-2">
+      {/* Grove Street Green/Gold Dominance Aura */}
       {isLeading && (
         <div
-          className="pointer-events-none absolute inset-0 rounded-full animate-soul-aura"
+          className="pointer-events-none absolute inset-x-2 inset-y-1 rounded-full animate-soul-aura"
           style={{
-            background: `radial-gradient(circle, rgba(224,242,254,${
-              0.24 + dominance * 0.34
-            }) 0%, rgba(56,189,248,${0.2 + dominance * 0.28}) 44%, transparent 72%)`,
-            transform: `scale(${1.12 + dominance * 0.25})`,
+            background: `radial-gradient(circle, rgba(245,158,11,${
+              0.22 + effectiveDom * 0.28
+            }) 0%, rgba(16,185,129,${0.24 + effectiveDom * 0.34}) 44%, transparent 72%)`,
+            transform: `scale(${1.08 + effectiveDom * 0.22})`,
           }}
         />
       )}
 
-      <svg
-        viewBox="0 0 210 250"
-        className={`relative z-10 w-[clamp(112px,34vw,225px)] max-h-[94%] h-auto select-none overflow-visible ${animClass}`}
+      {/* Rising Grove Street Energy Sparks when CJ Leads */}
+      {isLeading && (
+        <div className="pointer-events-none absolute inset-0 overflow-visible z-20">
+          <span className="absolute bottom-[24%] right-[24%] w-2 h-2 rounded-full bg-[#34D399] shadow-[0_0_10px_#10B981] animate-ember-1" />
+          <span className="absolute bottom-[32%] left-[26%] w-2 h-2 rounded-full bg-[#FBBF24] shadow-[0_0_10px_#F59E0B] animate-ember-2" />
+          <span className="absolute bottom-[18%] left-[48%] w-1.5 h-1.5 rounded-full bg-[#A7F3D0] shadow-[0_0_8px_#34D399] animate-ember-3" />
+        </div>
+      )}
+
+      {/* Grounding Realistic Shadow beneath CJ's shoes */}
+      <div
+        className="pointer-events-none absolute bottom-0.5 sm:bottom-1.5 w-[64%] max-w-[130px] h-3.5 sm:h-4.5 rounded-full bg-black/80 blur-[4px] transition-opacity duration-500"
         style={{
-          filter: isLeading
-            ? `drop-shadow(0 0 ${glowStrength}px rgba(56, 189, 248, ${0.5 + dominance * 0.45}))`
-            : 'drop-shadow(0 12px 18px rgba(0,0,0,0.75))',
+          opacity: state === 'defeated' ? 0.35 : 0.85,
+          boxShadow: isLeading ? '0 0 18px rgba(16,185,129,0.55)' : undefined,
         }}
-        role="img"
-        aria-label="فارس المعايير المقنّع"
+      />
+
+      {/* Animated Fighter Wrapper */}
+      <div
+        className={`relative z-10 h-[80%] max-h-[84%] flex items-end justify-center ${animClass}`}
       >
-        <defs>
-          <linearGradient id="maskShade" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="72%" stopColor="#F1F5F9" />
-            <stop offset="100%" stopColor="#CBD5E1" />
-          </linearGradient>
-          <linearGradient id="cloakMain" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#475569" />
-            <stop offset="52%" stopColor="#334155" />
-            <stop offset="100%" stopColor="#1E293B" />
-          </linearGradient>
-          <linearGradient id="cloakDark" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#334155" />
-            <stop offset="100%" stopColor="#0F172A" />
-          </linearGradient>
-          <linearGradient id="silverBlade" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#F8FAFC" />
-            <stop offset="50%" stopColor="#CBD5E1" />
-            <stop offset="100%" stopColor="#64748B" />
-          </linearGradient>
-          <linearGradient id="swordEnergyFlame" x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.95" />
-            <stop offset="55%" stopColor="#E0F2FE" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
-        <ellipse cx="105" cy="238" rx="46" ry="8" fill="#020308" fillOpacity="0.78" />
-
-        {isLeading && (
-          <g className="pointer-events-none">
-            <circle cx="52" cy="175" r={2.5 + dominance * 2} fill="#E0F2FE" className="animate-ember-1" />
-            <circle cx="158" cy="155" r={2.5 + dominance * 2.2} fill="#38BDF8" className="animate-ember-2" />
-            <circle cx="105" cy="190" r={2 + dominance * 1.8} fill="#FFFFFF" className="animate-ember-3" />
-          </g>
-        )}
-
-        <g className={state === 'attack' ? 'animate-sword-combo' : 'animate-sword-idle'}>
-          {isLeading && (
-            <g className="animate-sword-flame" opacity={0.6 + dominance * 0.4}>
-              <path
-                d="M 48 134 Q 32 118 46 106 Q 68 122 158 206 Q 176 220 162 228 Q 140 218 52 146 Z"
-                fill="url(#swordEnergyFlame)"
-                filter="blur(2px)"
-              />
-              <path
-                d="M 142 194 Q 172 198 178 224 Q 154 222 132 204 Z"
-                fill="#E0F2FE"
-                opacity="0.85"
-              />
-            </g>
-          )}
-
-          <path
-            d="M 48 134 L 58 124 L 84 148 L 74 158 Z"
-            fill="#94A3B8"
-            stroke="#0F172A"
-            strokeWidth="3.2"
-            strokeLinejoin="round"
-          />
-          <line x1="56" y1="138" x2="65" y2="129" stroke="#1E293B" strokeWidth="2.4" />
-          <line x1="64" y1="145" x2="73" y2="136" stroke="#1E293B" strokeWidth="2.4" />
-          <path
-            d="M 66 158 L 86 138 L 93 145 L 73 165 Z"
-            fill="#CBD5E1"
-            stroke="#0F172A"
-            strokeWidth="3"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M 80 156 L 91 145 L 166 218 L 159 221 L 80 156 Z"
-            fill="url(#silverBlade)"
-            stroke="#0F172A"
-            strokeWidth="3"
-            strokeLinejoin="round"
-          />
-          <line
-            x1="92"
-            y1="156"
-            x2="158"
-            y2="214"
-            stroke={isLeading ? '#FFFFFF' : '#E2E8F0'}
-            strokeWidth={isLeading ? '2.6' : '1.6'}
-            strokeLinecap="round"
-          />
-        </g>
-
-        <path
-          d="M 84 184 L 126 184 L 124 214 L 116 232 Q 112 238 109 230 L 106 214 L 102 214 L 99 230 Q 96 238 92 232 L 86 214 Z"
-          fill="#05060A"
-          stroke="#05060A"
-          strokeWidth="2"
+        <img
+          src="/images/cj.png"
+          alt="CJ — بطل المعايير"
+          draggable={false}
+          className="h-full w-auto max-w-full object-contain select-none pointer-events-none"
+          style={{
+            transform: 'scaleX(-1)',
+            filter: isLeading
+              ? `contrast(1.06) saturate(1.06) drop-shadow(0 0 ${glowStrength}px rgba(16, 185, 129, ${
+                  0.55 + effectiveDom * 0.4
+                })) drop-shadow(0 0 6px rgba(245, 158, 11, 0.5))`
+              : 'contrast(1.05) drop-shadow(0 10px 16px rgba(0, 0, 0, 0.82))',
+          }}
         />
-
-        <g className="animate-cloak-sway">
-          <path
-            d="M 96 142 C 74 150 64 182 64 218 L 72 223 L 77 215 L 84 224 L 91 214 L 104 198 Z"
-            fill="url(#cloakDark)"
-            stroke="#0F172A"
-            strokeWidth="3.5"
-            strokeLinejoin="round"
-          />
-          <path d="M 92 148 C 80 166 74 188 73 214" fill="none" stroke="#1E293B" strokeWidth="2.5" strokeLinecap="round" />
-          <path d="M 96 154 C 86 174 82 194 83 216" fill="none" stroke="#475569" strokeWidth="1.6" strokeLinecap="round" />
-          <path
-            d="M 98 142 C 122 144 143 166 146 214 L 138 224 L 130 214 L 122 221 L 113 206 C 102 190 95 168 98 142 Z"
-            fill="url(#cloakMain)"
-            stroke="#0F172A"
-            strokeWidth="3.5"
-            strokeLinejoin="round"
-          />
-          <path d="M 108 148 C 118 168 128 190 135 215" fill="none" stroke="#1E293B" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M 118 150 C 130 168 138 188 141 208" fill="none" stroke="#1E293B" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M 103 152 C 110 172 118 190 124 210" fill="none" stroke="#64748B" strokeWidth="1.4" strokeLinecap="round" opacity="0.65" />
-          <path d="M 94 142 Q 105 147 116 142" fill="none" stroke="#0F172A" strokeWidth="3.5" strokeLinecap="round" />
-        </g>
-
-        <g>
-          <path
-            d="
-              M 66 78
-              C 46 66 44 36 62 19
-              C 70 12 81 10 89 14
-              C 84 18 79 20 84 23
-              C 78 24 72 28 69 36
-              C 63 50 67 66 80 71
-              C 96 74 114 74 130 71
-              C 143 66 147 50 141 36
-              C 138 28 132 24 126 23
-              C 131 20 126 18 121 14
-              C 129 10 140 12 148 19
-              C 166 36 164 66 144 78
-              C 145 104 142 126 134 136
-              C 126 145 116 146 105 146
-              C 94 146 84 145 76 136
-              C 68 126 65 104 66 78
-              Z
-            "
-            fill="url(#maskShade)"
-            stroke="#0F172A"
-            strokeWidth="4.2"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M 74 128 C 82 138 94 140 105 140 C 118 140 128 136 134 124 C 138 112 139 94 138 80"
-            fill="none"
-            stroke="#CBD5E1"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            opacity="0.7"
-          />
-          <ellipse cx="86" cy="112" rx="13.5" ry="15.5" fill="#05060A" />
-          <ellipse cx="124" cy="112" rx="13.5" ry="15.5" fill="#05060A" />
-          {isLeading && (
-            <>
-              <circle cx="83" cy="107" r={2 + dominance * 1.6} fill="#E0F2FE" opacity={0.5 + dominance * 0.5} />
-              <circle cx="121" cy="107" r={2 + dominance * 1.6} fill="#E0F2FE" opacity={0.5 + dominance * 0.5} />
-            </>
-          )}
-        </g>
-      </svg>
+      </div>
     </div>
   );
 };
 
 /**
- * Animated SVG: Book Monster
+ * Big Smoke — Chaos Boss Fighter Sprite (Left side of RTL Arena, flipped to face RIGHT with bat aimed at CJ)
  */
-const BookMonsterSvg: React.FC<{
-  tag: string;
+const BigSmokeFighterSprite: React.FC<{
   state: 'idle' | 'attack' | 'hurt' | 'defeated';
   dominance: number;
-  hitBurstKey: string | null;
-}> = ({ tag, state, dominance, hitBurstKey }) => {
-  const isDominating = dominance > 0 && state !== 'defeated';
-  const scaleUp = state === 'defeated' ? 0.9 : 1 + dominance * 0.2;
+  isWinner?: boolean;
+}> = ({ state, dominance, isWinner }) => {
+  const isDominating = (dominance > 0 || isWinner) && state !== 'defeated';
+  const effectiveDom = isWinner ? 1 : dominance;
+  // Big Smoke is naturally bulkier/wider than CJ and grows even more intimidating when dominating
+  const baseScale = state === 'defeated' ? 0.92 : 1.02 + effectiveDom * 0.1;
 
   const animClass =
     state === 'attack'
-      ? 'animate-zombie-attack'
+      ? 'animate-smoke-attack'
       : state === 'hurt'
-      ? 'animate-zombie-knockback'
+      ? 'animate-smoke-hit'
       : state === 'defeated'
-      ? 'opacity-35 translate-y-5 -rotate-12 grayscale transition-all duration-500'
+      ? 'opacity-35 translate-y-6 -rotate-[22deg] grayscale transition-all duration-700 ease-out'
       : isDominating
-      ? 'animate-zombie-enraged'
-      : 'animate-zombie-idle';
+      ? 'animate-smoke-enraged'
+      : 'animate-smoke-idle';
+
+  const glowStrength = 14 + Math.round(effectiveDom * 22);
 
   return (
     <div
-      className="relative flex items-center justify-center w-full h-full transition-transform duration-500 ease-out"
-      style={{ transform: `scale(${scaleUp})` }}
+      className="relative flex flex-col items-center justify-end w-full h-full pb-1 sm:pb-2 transition-transform duration-500 ease-out origin-bottom"
+      style={{ transform: `scale(${baseScale})` }}
     >
+      {/* Dark Crimson Menacing Aura when Big Smoke Leads */}
       {isDominating && (
         <div
-          className="pointer-events-none absolute inset-0 rounded-full animate-soul-aura"
+          className="pointer-events-none absolute inset-x-1 inset-y-0 rounded-full animate-soul-aura"
           style={{
             background: `radial-gradient(circle, rgba(239,68,68,${
-              0.26 + dominance * 0.34
-            }) 0%, rgba(147,51,234,${0.26 + dominance * 0.3}) 46%, transparent 74%)`,
-            transform: `scale(${1.15 + dominance * 0.24})`,
+              0.28 + effectiveDom * 0.34
+            }) 0%, rgba(153,27,27,${0.26 + effectiveDom * 0.3}) 48%, transparent 74%)`,
+            transform: `scale(${1.12 + effectiveDom * 0.2})`,
           }}
         />
       )}
 
-      {hitBurstKey !== null && (
-        <svg
-          key={hitBurstKey}
-          viewBox="-90 -90 180 180"
-          className="pointer-events-none absolute inset-0 m-auto w-44 h-44 sm:w-60 sm:h-60 z-30 overflow-visible"
-        >
-          <polygon points="-8,-6 10,-9 12,5 -5,8" fill="#FEF3C7" stroke="#B45309" strokeWidth="1.5" className="animate-paper-1" />
-          <polygon points="-6,-8 11,-4 7,9 -9,4" fill="#FDE68A" stroke="#92400E" strokeWidth="1.5" className="animate-paper-2" />
-          <polygon points="-10,-4 8,-8 10,6 -7,9" fill="#FEF9C3" stroke="#B45309" strokeWidth="1.5" className="animate-paper-3" />
-          <polygon points="-7,-7 9,-5 6,8 -9,5" fill="#FEF3C7" stroke="#92400E" strokeWidth="1.5" className="animate-paper-4" />
-          <polygon points="-5,-9 8,-6 5,7 -8,3" fill="#FFFFFF" stroke="#D97706" strokeWidth="1.5" className="animate-paper-5" />
-          <polygon points="-9,-5 7,-9 11,4 -4,8" fill="#FDE68A" stroke="#B45309" strokeWidth="1.5" className="animate-paper-6" />
-        </svg>
-      )}
-
-      <svg
-        viewBox="0 0 210 220"
-        className={`relative z-10 w-[clamp(112px,34vw,220px)] max-h-[92%] h-auto select-none overflow-visible ${animClass}`}
-        style={{
-          filter: isDominating
-            ? `drop-shadow(0 0 ${14 + Math.round(dominance * 20)}px rgba(239, 68, 68, ${
-                0.55 + dominance * 0.42
-              }))`
-            : 'drop-shadow(0 12px 20px rgba(147,51,234,0.38))',
-        }}
-        role="img"
-        aria-label="وحش الكتاب"
-      >
-        <ellipse cx="105" cy="206" rx="58" ry="9" fill="#020308" fillOpacity="0.8" />
-
-        <g className="animate-page-flap-left">
-          <path
-            d="M 48 64 L 10 42 L 20 74 L 6 94 L 48 102 Z"
-            fill="#FEF3C7"
-            stroke="#92400E"
-            strokeWidth="2.6"
-            strokeLinejoin="round"
-          />
-          <line x1="20" y1="60" x2="42" y2="72" stroke="#B45309" strokeWidth="1.6" />
-          <line x1="16" y1="84" x2="42" y2="88" stroke="#B45309" strokeWidth="1.6" />
-        </g>
-
-        <g className="animate-page-flap-right">
-          <path
-            d="M 162 64 L 198 42 L 188 74 L 202 96 L 162 102 Z"
-            fill="#FEF3C7"
-            stroke="#92400E"
-            strokeWidth="2.6"
-            strokeLinejoin="round"
-          />
-          <line x1="168" y1="70" x2="190" y2="58" stroke="#B45309" strokeWidth="1.6" />
-          <line x1="168" y1="88" x2="192" y2="82" stroke="#B45309" strokeWidth="1.6" />
-        </g>
-
-        <path
-          d="M 152 114 Q 186 102 198 116 Q 184 126 196 136 Q 178 136 152 134 Z"
-          fill="#4ADE80"
-          stroke="#14532D"
-          strokeWidth="2.8"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M 54 118 Q 28 110 22 126 Q 36 134 54 136 Z"
-          fill="#4ADE80"
-          stroke="#14532D"
-          strokeWidth="2.8"
-          strokeLinejoin="round"
-        />
-
-        <rect x="72" y="166" width="16" height="32" rx="6" fill="#3F6212" stroke="#84CC16" strokeWidth="2.2" />
-        <rect x="122" y="166" width="16" height="32" rx="6" fill="#3F6212" stroke="#84CC16" strokeWidth="2.2" />
-
-        <rect
-          x="48"
-          y="36"
-          width="114"
-          height="136"
-          rx="14"
-          fill={isDominating ? '#4C0519' : '#4C1D95'}
-          stroke={isDominating ? '#EF4444' : '#A855F7'}
-          strokeWidth="3.5"
-        />
-        <rect
-          x="48"
-          y="36"
-          width="24"
-          height="136"
-          rx="8"
-          fill={isDominating ? '#2A0410' : '#2E1065'}
-          stroke={isDominating ? '#F87171' : '#C084FC'}
-          strokeWidth="2"
-        />
-        <rect x="150" y="44" width="16" height="120" rx="4" fill="#FEF3C7" stroke="#D97706" strokeWidth="2" />
-        <line x1="155" y1="50" x2="155" y2="158" stroke="#B45309" strokeWidth="1.5" />
-        <line x1="160" y1="50" x2="160" y2="158" stroke="#B45309" strokeWidth="1.5" />
-
-        <path
-          d="M 102 134 L 116 184 L 105 174 L 94 186 Z"
-          fill="#EF4444"
-          stroke="#7F1D1D"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-
-        <rect x="80" y="48" width="62" height="22" rx="6" fill="#090A10" stroke="#F59E0B" strokeWidth="1.8" />
-        <text
-          x="111"
-          y="63"
-          textAnchor="middle"
-          fill="#F59E0B"
-          fontSize="12"
-          fontWeight="800"
-          fontFamily="IBM Plex Mono, monospace"
-        >
-          {tag}
-        </text>
-
-        <g
-          className="animate-zombie-eye"
+      {/* Menacing Glow Around Big Smoke's Baseball Bat when Dominating */}
+      {isDominating && (
+        <div
+          className="pointer-events-none absolute top-[12%] right-[22%] w-10 h-16 sm:w-14 sm:h-24 rounded-full blur-md animate-pulse z-20"
           style={{
-            filter: isDominating ? 'drop-shadow(0 0 11px #EF4444)' : 'drop-shadow(0 0 5px #EF4444)',
+            background:
+              'radial-gradient(circle, rgba(249,115,22,0.7) 0%, rgba(239,68,68,0.45) 55%, transparent 78%)',
           }}
-        >
-          <ellipse cx="92" cy="94" rx="11" ry="9" fill="#05060A" stroke="#EF4444" strokeWidth="2.2" />
-          <circle cx="95" cy="94" r={isDominating ? 5.2 : 4.2} fill={isDominating ? '#FCA5A5' : '#EF4444'} />
-          <ellipse cx="130" cy="94" rx="11" ry="9" fill="#05060A" stroke="#EF4444" strokeWidth="2.2" />
-          <circle cx="133" cy="94" r={isDominating ? 5.2 : 4.2} fill={isDominating ? '#FCA5A5' : '#EF4444'} />
-        </g>
+        />
+      )}
 
-        <line x1="78" y1="81" x2="104" y2="88" stroke="#A3E635" strokeWidth="3.5" strokeLinecap="round" />
-        <line x1="144" y1="81" x2="118" y2="88" stroke="#A3E635" strokeWidth="3.5" strokeLinecap="round" />
+      {/* Wider Realistic Ground Shadow beneath Big Smoke's shoes */}
+      <div
+        className="pointer-events-none absolute bottom-0.5 sm:bottom-1.5 w-[74%] max-w-[165px] h-4 sm:h-5 rounded-full bg-black/85 blur-[5px] transition-opacity duration-500"
+        style={{
+          opacity: state === 'defeated' ? 0.35 : 0.9,
+          boxShadow: isDominating ? '0 0 20px rgba(239,68,68,0.6)' : undefined,
+        }}
+      />
 
-        <g className="animate-zombie-mouth">
-          <path
-            d="M 80 122 Q 111 142 142 122 L 139 144 Q 111 156 83 144 Z"
-            fill="#05060A"
-            stroke={isDominating ? '#EF4444' : '#84CC16'}
-            strokeWidth="2.2"
-          />
-          <polygon points="89,126 96,126 92.5,139" fill="#FFFFFF" />
-          <polygon points="107,131 115,131 111,144" fill="#FFFFFF" />
-          <polygon points="126,126 133,126 129.5,139" fill="#FFFFFF" />
-        </g>
-      </svg>
+      {/* Animated Fighter Wrapper (Taller & Broader than CJ, with safe headroom for dominance scale-up) */}
+      <div
+        className={`relative z-10 h-[86%] max-h-[88%] flex items-end justify-center ${animClass}`}
+      >
+        <img
+          src="/images/big-smoke.png"
+          alt="Big Smoke — زعيم الفوضى"
+          draggable={false}
+          className="h-full w-auto max-w-full object-contain select-none pointer-events-none"
+          style={{
+            transform: 'scaleX(-1)',
+            filter: isDominating
+              ? `contrast(1.08) saturate(1.08) drop-shadow(0 0 ${glowStrength}px rgba(239, 68, 68, ${
+                  0.6 + effectiveDom * 0.38
+                }))`
+              : 'contrast(1.06) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.85))',
+          }}
+        />
+      </div>
     </div>
   );
 };
@@ -561,12 +328,11 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
   const [isActionBusy, setIsActionBusy] = useState<boolean>(false);
 
   // Combat visual animations (strictly deduplicated by unique `attackEventId`)
-  const [shaking, setShaking] = useState<boolean>(false);
+  const [shakeMode, setShakeMode] = useState<'none' | 'light' | 'heavy'>('none');
   const [knightAnim, setKnightAnim] = useState<'idle' | 'attack' | 'hurt'>('idle');
   const [bookAnim, setBookAnim] = useState<'idle' | 'attack' | 'hurt'>('idle');
-  const [bookHitBurstKey, setBookHitBurstKey] = useState<string | null>(null);
-  const [showKnightSlash, setShowKnightSlash] = useState<string | null>(null);
-  const [showBookWave, setShowBookWave] = useState<string | null>(null);
+  const [showCjStrike, setShowCjStrike] = useState<string | null>(null);
+  const [showSmokeShockwave, setShowSmokeShockwave] = useState<string | null>(null);
   const [knightDamagePopup, setKnightDamagePopup] = useState<{
     label: string;
     key: string;
@@ -696,14 +462,13 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     lastAnimatedAttackIdRef.current = latestAttackId;
 
     const res = battle.lastResolution;
-    setShaking(true);
 
     if (res.struckTarget === 'both') {
+      setShakeMode('heavy');
       setKnightAnim('attack');
       setBookAnim('attack');
-      setShowKnightSlash(latestAttackId);
-      setShowBookWave(latestAttackId);
-      setBookHitBurstKey(latestAttackId);
+      setShowCjStrike(latestAttackId);
+      setShowSmokeShockwave(latestAttackId);
       setKnightDamagePopup({
         label: res.knightDamageTaken > 0 ? `-${res.knightDamageTaken} HP` : '20 HP',
         key: latestAttackId,
@@ -713,10 +478,10 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
         key: latestAttackId,
       });
     } else if (res.struckTarget === 'book') {
+      setShakeMode('light');
       setKnightAnim('attack');
       setBookAnim('hurt');
-      setShowKnightSlash(latestAttackId);
-      setBookHitBurstKey(latestAttackId);
+      setShowCjStrike(latestAttackId);
       setBookDamagePopup({
         label:
           res.bookDamageTaken > 0
@@ -725,9 +490,10 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
         key: latestAttackId,
       });
     } else {
+      setShakeMode('heavy');
       setBookAnim('attack');
       setKnightAnim('hurt');
-      setShowBookWave(latestAttackId);
+      setShowSmokeShockwave(latestAttackId);
       setKnightDamagePopup({
         label:
           res.knightDamageTaken > 0
@@ -738,13 +504,12 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
     }
 
     const fxCleanupTimer = window.setTimeout(() => {
-      setShaking(false);
+      setShakeMode('none');
       setKnightAnim('idle');
       setBookAnim('idle');
-      setShowKnightSlash(null);
-      setShowBookWave(null);
-      setBookHitBurstKey(null);
-    }, 920);
+      setShowCjStrike(null);
+      setShowSmokeShockwave(null);
+    }, 940);
 
     return () => {
       window.clearTimeout(fxCleanupTimer);
@@ -943,23 +708,23 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
 
   const combatBannerText = activeResolution
     ? activeResolution.finalOutcome === 'draw'
-      ? `⚖️ تصادم نهائي متكافئ! (4 فوز للفارس مقابل 4 للكتاب) — تساوي الصحة 20 HP مقابل 20 HP!`
+      ? `⚖️ تصادم نهائي متكافئ! (4 فوز لـ CJ مقابل 4 لـ Big Smoke) — تساوي الصحة 20 HP مقابل 20 HP!`
       : activeResolution.finalOutcome === 'knight-win'
-      ? `⚡ الضربة القاضية! الفارس يُنهي كامل صحة الكتاب (-${activeResolution.bookDamageTaken} HP) بحصيلة ${battle.knightWins} من 8!`
+      ? `⚡ الضربة القاضية! CJ يُنهي كامل صحة Big Smoke (-${activeResolution.bookDamageTaken} HP) بحصيلة ${battle.knightWins} من 8!`
       : activeResolution.finalOutcome === 'book-win'
-      ? `💀 الضربة القاضية! وحش الكتاب يُنهي كامل صحة الفارس (-${activeResolution.knightDamageTaken} HP) بحصيلة ${battle.bookWins} من 8!`
+      ? `💥 الضربة القاضية! Big Smoke يُسقط CJ بالمضرب (-${activeResolution.knightDamageTaken} HP) بحصيلة ${battle.bookWins} من 8!`
       : activeResolution.struckTarget === 'book'
-      ? `⚔️ هجوم الفارس! (${activeResolution.correctPercentage}% صواب من ${activeResolution.totalVotes} صوت) ← الكتاب -${activeResolution.bookDamageTaken} HP`
-      : `🔥 هجوم الكتاب! (${activeResolution.correctPercentage}% صواب من ${activeResolution.totalVotes} صوت) ← الفارس -${activeResolution.knightDamageTaken} HP`
+      ? `🥊 هجوم CJ! (${activeResolution.correctPercentage}% صواب من ${activeResolution.totalVotes} صوت) ← Big Smoke -${activeResolution.bookDamageTaken} HP`
+      : `🏏 ضربة Big Smoke بالمضرب! (${activeResolution.correctPercentage}% صواب من ${activeResolution.totalVotes} صوت) ← CJ -${activeResolution.knightDamageTaken} HP`
     : battle.phase === 'voting'
     ? lockedChoice
       ? `تم تسجيل إجابتك (${lockedChoice}) — عدد المصوتين الآن: ${liveVotes.totalVotes}`
       : isFinalWave
-      ? 'السؤال الثامن الحاسم مفتوح الآن! اختر إجابتك قبل حسم المُقدّم.'
+      ? 'السؤال الثامن الحاسم مفتوح الآن! ساعد CJ قبل حسم المُقدّم.'
       : `التصويت مفتوح الآن — اختر إجابتك (المصوتون حتى الآن: ${liveVotes.totalVotes})`
     : battle.phase === 'finished'
     ? 'انتهت جميع الأسئلة الثمانية — لوحة الترتيب النهائية ثابتة حتى إعادة التعيين من المُقدّم.'
-    : 'ساحة معركة المعايير — 8 أسئلة تفاعلية بتحكم مباشر من المُقدّم';
+    : 'ساحة معركة المعايير — CJ (بطل المعايير) ضد Big Smoke (زعيم الفوضى)';
 
   const avgAccuracy =
     battle.history.length > 0
@@ -1140,7 +905,11 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
           {/* TOP SECTION (56% OF 100dvh): ARENA + HUD + HP BARS + CHARACTERS */}
           <section
             className={`relative z-10 h-[56%] min-h-0 w-full rounded-2xl bg-gradient-to-b from-[#111422]/90 via-[#0b0d15]/95 to-[#08090d] border border-[#252b44] px-2 sm:px-5 py-1.5 sm:py-2 shadow-[0_0_40px_rgba(0,0,0,0.85)] flex flex-col justify-between overflow-hidden ${
-              shaking ? 'animate-arena-shake border-[#F59E0B]' : ''
+              shakeMode === 'heavy'
+                ? 'animate-arena-heavy-shake border-[#EF4444]'
+                : shakeMode === 'light'
+                ? 'animate-arena-shake border-[#10B981]'
+                : ''
             }`}
           >
             <div
@@ -1148,14 +917,14 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
               style={{
                 background:
                   knightDominance > 0
-                    ? `radial-gradient(circle at 76% 58%, rgba(56,189,248,${
-                        0.16 + knightDominance * 0.2
+                    ? `radial-gradient(circle at 76% 58%, rgba(16,185,129,${
+                        0.18 + knightDominance * 0.22
                       }), transparent 55%)`
                     : bookDominance > 0
                     ? `radial-gradient(circle at 24% 58%, rgba(239,68,68,${
-                        0.18 + bookDominance * 0.22
+                        0.2 + bookDominance * 0.24
                       }), transparent 58%)`
-                    : 'radial-gradient(circle at 50% 62%, rgba(147,51,234,0.1), transparent 60%)',
+                    : 'radial-gradient(circle at 50% 62%, rgba(16,185,129,0.08), transparent 60%)',
               }}
             />
 
@@ -1266,12 +1035,12 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
               </div>
 
               <div className="flex items-center gap-2 font-black tabular-nums">
-                <span className="text-[#38BDF8]">
-                  فوز الفارس: <strong className="font-mono text-[#FFFFFF]">{battle.knightWins}</strong>
+                <span className="text-[#10B981]">
+                  فوز CJ: <strong className="font-mono text-[#FFFFFF]">{battle.knightWins}</strong>
                 </span>
                 <span className="text-[#475569]">|</span>
-                <span className="text-[#C084FC]">
-                  فوز الكتاب: <strong className="font-mono text-[#FFFFFF]">{battle.bookWins}</strong>
+                <span className="text-[#F97316]">
+                  فوز Big Smoke: <strong className="font-mono text-[#FFFFFF]">{battle.bookWins}</strong>
                 </span>
               </div>
             </div>
@@ -1280,10 +1049,11 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
             <div className="relative z-20 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4 w-full mt-1 shrink-0">
               <div className="min-w-0 w-full space-y-0.5">
                 <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-black min-w-0">
-                  <span className="flex items-center gap-1 text-[#7DD3FC] truncate min-w-0">
-                    <Shield className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
-                    <span className="truncate">الفارس</span>
-                    {knightDominance > 0 && <Zap className="w-3 h-3 text-[#38BDF8] shrink-0 animate-pulse" />}
+                  <span className="flex items-center gap-1 text-[#6EE7B7] truncate min-w-0">
+                    <Shield className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+                    <span className="sm:hidden truncate">CJ</span>
+                    <span className="hidden sm:inline truncate">CJ — بطل المعايير</span>
+                    {knightDominance > 0 && <Zap className="w-3 h-3 text-[#F59E0B] shrink-0 animate-pulse" />}
                   </span>
                   <span dir="ltr" className="font-mono text-[#FFFFFF] shrink-0 tabular-nums">
                     {battle.knightHp} HP
@@ -1293,7 +1063,7 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${
                       battle.knightHp > 50
-                        ? 'bg-gradient-to-l from-[#38BDF8] to-[#10B981] shadow-[0_0_8px_#38BDF8]'
+                        ? 'bg-gradient-to-l from-[#10B981] to-[#F59E0B] shadow-[0_0_8px_#10B981]'
                         : battle.knightHp > 25
                         ? 'bg-[#F59E0B]'
                         : 'bg-[#EF4444]'
@@ -1311,95 +1081,101 @@ export const BattleOfStandardsGame: React.FC<BattleOfStandardsGameProps> = ({
 
               <div className="min-w-0 w-full space-y-0.5">
                 <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-black min-w-0">
-                  <span className="flex items-center gap-1 text-[#D8B4FE] truncate min-w-0">
-                    <span className="sm:hidden truncate">وحش الكتاب</span>
-                    <span className="hidden sm:inline truncate">{currentQuestion.zombieName}</span>
+                  <span className="flex items-center gap-1 text-[#FDBA74] truncate min-w-0">
+                    <span className="sm:hidden truncate">Big Smoke</span>
+                    <span className="hidden sm:inline truncate">Big Smoke — زعيم الفوضى</span>
                     {bookDominance > 0 && <Flame className="w-3 h-3 text-[#EF4444] shrink-0 animate-pulse" />}
                   </span>
                   <span dir="ltr" className="font-mono text-[#FFFFFF] shrink-0 tabular-nums">
                     {battle.bookHp} HP
                   </span>
                 </div>
-                <div className="w-full h-2.5 sm:h-3 bg-[#15192b] rounded-full overflow-hidden border border-[#3d2552] p-0.5 shadow-inner">
+                <div className="w-full h-2.5 sm:h-3 bg-[#15192b] rounded-full overflow-hidden border border-[#4a2222] p-0.5 shadow-inner">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#EF4444] to-[#A855F7] shadow-[0_0_8px_#EF4444] transition-all duration-500"
+                    className="h-full rounded-full bg-gradient-to-r from-[#EF4444] to-[#F97316] shadow-[0_0_8px_#EF4444] transition-all duration-500"
                     style={{ width: `${battle.bookHp}%` }}
                   />
                 </div>
               </div>
             </div>
 
-            {/* ROW 4: CHARACTERS STAGE */}
-            <div className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-between px-1 sm:px-8 lg:px-20 overflow-hidden">
-              <div className="relative w-[47%] max-w-[240px] h-full flex items-center justify-center">
+            {/* ROW 4: CHARACTERS STAGE (CJ ON RIGHT FACING LEFT vs BIG SMOKE ON LEFT FACING RIGHT) */}
+            <div className="relative z-10 flex-1 min-h-0 w-full flex items-end justify-between px-2 sm:px-10 lg:px-24 overflow-hidden">
+              {/* CJ — Standards Champion (Right in RTL) */}
+              <div className="relative w-[46%] max-w-[235px] h-full flex items-end justify-center">
                 {knightDamagePopup && (
                   <div
                     key={knightDamagePopup.key}
                     dir="ltr"
-                    className="absolute top-1 left-1/2 z-30 pointer-events-none font-mono text-xl sm:text-3xl font-black text-[#EF4444] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
+                    className="absolute top-2 left-1/2 z-30 pointer-events-none font-mono text-xl sm:text-3xl font-black text-[#EF4444] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
                   >
                     {knightDamagePopup.label}
                   </div>
                 )}
 
-                {showBookWave !== null && (
+                {/* Big Smoke Red/Orange Heavy Bat Shockwave Explosion hitting CJ */}
+                {showSmokeShockwave !== null && (
                   <svg
-                    key={showBookWave}
-                    viewBox="0 0 140 140"
-                    className="absolute inset-0 m-auto w-32 h-32 sm:w-48 sm:h-48 z-30 pointer-events-none animate-dark-wave"
+                    key={showSmokeShockwave}
+                    viewBox="0 0 150 150"
+                    className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-smoke-shockwave"
+                    style={{ filter: 'drop-shadow(0 0 16px #EF4444)' }}
                   >
-                    <circle cx="70" cy="70" r="46" fill="none" stroke="#EF4444" strokeWidth="7" strokeDasharray="16 10" />
-                    <circle cx="70" cy="70" r="28" fill="rgba(168,85,247,0.35)" stroke="#A855F7" strokeWidth="5" />
-                    <path d="M 24 40 Q 70 70 24 100" fill="none" stroke="#EF4444" strokeWidth="6" strokeLinecap="round" />
-                    <path d="M 116 40 Q 70 70 116 100" fill="none" stroke="#C084FC" strokeWidth="6" strokeLinecap="round" />
+                    <circle cx="75" cy="75" r="54" fill="rgba(239,68,68,0.22)" stroke="#EF4444" strokeWidth="7" strokeDasharray="18 8" />
+                    <circle cx="75" cy="75" r="34" fill="rgba(249,115,22,0.34)" stroke="#F97316" strokeWidth="6" />
+                    <polygon points="75,14 84,52 122,42 94,72 132,96 88,92 84,134 66,94 24,104 54,74 22,48 64,54" fill="#FDE047" fillOpacity="0.85" />
                   </svg>
                 )}
 
-                <PaleKnightSvg
+                <CjFighterSprite
                   state={battle.knightHp === 0 ? 'defeated' : knightAnim}
                   dominance={knightDominance}
+                  isWinner={battle.bookHp === 0 && battle.knightHp > 0}
                 />
               </div>
 
-              <div className="relative w-[47%] max-w-[240px] h-full flex items-center justify-center">
+              {/* Big Smoke — Chaos Boss (Left in RTL) */}
+              <div className="relative w-[48%] max-w-[260px] h-full flex items-end justify-center">
                 {bookDamagePopup && (
                   <div
                     key={bookDamagePopup.key}
                     dir="ltr"
-                    className="absolute top-1 left-1/2 z-30 pointer-events-none font-mono text-xl sm:text-3xl font-black text-[#38BDF8] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
+                    className="absolute top-2 left-1/2 z-30 pointer-events-none font-mono text-xl sm:text-3xl font-black text-[#10B981] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] animate-float-damage whitespace-nowrap"
                   >
                     {bookDamagePopup.label}
                   </div>
                 )}
 
-                {showKnightSlash !== null && (
+                {/* CJ Green/Gold Grove Street Rapid Combo Impact Wave hitting Big Smoke */}
+                {showCjStrike !== null && (
                   <>
                     <svg
-                      key={`${showKnightSlash}-1`}
-                      viewBox="0 0 140 140"
-                      className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-slash-one"
-                      style={{ filter: 'drop-shadow(0 0 14px #38BDF8)' }}
+                      key={`${showCjStrike}-1`}
+                      viewBox="0 0 150 150"
+                      className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-cj-strike"
+                      style={{ filter: 'drop-shadow(0 0 14px #10B981)' }}
                     >
-                      <path d="M 16 112 Q 66 30 128 18" stroke="#FFFFFF" strokeWidth="10" fill="none" strokeLinecap="round" />
-                      <path d="M 24 120 Q 76 44 130 30" stroke="#38BDF8" strokeWidth="6" fill="none" strokeLinecap="round" />
+                      <circle cx="75" cy="75" r="46" fill="rgba(16,185,129,0.24)" stroke="#10B981" strokeWidth="6" />
+                      <path d="M 18 106 Q 68 38 134 26" stroke="#FBBF24" strokeWidth="10" fill="none" strokeLinecap="round" />
+                      <path d="M 28 118 Q 82 54 132 44" stroke="#34D399" strokeWidth="6" fill="none" strokeLinecap="round" />
+                      <polygon points="75,28 84,60 116,58 90,78 102,112 75,90 48,112 60,78 34,58 66,60" fill="#FEF08A" fillOpacity="0.9" />
                     </svg>
                     <svg
-                      key={`${showKnightSlash}-2`}
+                      key={`${showCjStrike}-2`}
                       viewBox="0 0 140 140"
                       className="absolute inset-0 m-auto w-36 h-36 sm:w-52 sm:h-52 z-30 pointer-events-none animate-slash-two"
-                      style={{ filter: 'drop-shadow(0 0 14px #E0F2FE)' }}
+                      style={{ filter: 'drop-shadow(0 0 14px #F59E0B)' }}
                     >
-                      <path d="M 18 24 Q 72 62 126 116" stroke="#E0F2FE" strokeWidth="9" fill="none" strokeLinecap="round" />
-                      <path d="M 12 38 Q 66 76 118 124" stroke="#10B981" strokeWidth="5" fill="none" strokeLinecap="round" />
+                      <path d="M 18 28 Q 72 64 124 114" stroke="#F59E0B" strokeWidth="9" fill="none" strokeLinecap="round" />
+                      <path d="M 12 42 Q 66 78 116 122" stroke="#10B981" strokeWidth="5" fill="none" strokeLinecap="round" />
                     </svg>
                   </>
                 )}
 
-                <BookMonsterSvg
-                  tag={currentQuestion.zombieTag}
+                <BigSmokeFighterSprite
                   state={battle.bookHp === 0 ? 'defeated' : bookAnim}
                   dominance={bookDominance}
-                  hitBurstKey={bookHitBurstKey}
+                  isWinner={battle.knightHp === 0 && battle.bookHp > 0}
                 />
               </div>
             </div>

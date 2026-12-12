@@ -92,7 +92,7 @@
 .animate-mote-3 { animation: moteFloat 5.8s ease-in-out 2.8s infinite; }
 .animate-mote-4 { animation: moteFloat 7.1s ease-in-out 0.7s infinite; }
 
-/* Hard Arena Screen Shake */
+/* Hard Arena Screen Shake (CJ Fast Impact & Big Smoke Heavy Bat Quake) */
 @keyframes arenaShake {
   0%, 100% { transform: translate3d(0, 0, 0); }
   14% { transform: translate3d(-9px, -3px, 0); }
@@ -106,6 +106,149 @@
 .animate-arena-shake {
   animation: arenaShake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
   will-change: transform;
+}
+
+@keyframes arenaHeavyShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  12% { transform: translate3d(-12px, 6px, 0); }
+  25% { transform: translate3d(12px, -6px, 0); }
+  38% { transform: translate3d(-10px, 5px, 0); }
+  52% { transform: translate3d(9px, -4px, 0); }
+  66% { transform: translate3d(-6px, 3px, 0); }
+  82% { transform: translate3d(4px, -2px, 0); }
+}
+
+.animate-arena-heavy-shake {
+  animation: arenaHeavyShake 0.68s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  will-change: transform;
+}
+
+/* CJ Continuous Combat Ready Breathing & Bounce Idle */
+@keyframes cjIdle {
+  0%, 100% { transform: translate3d(0, 0, 0) scaleY(1) scaleX(1) rotate(-1.5deg); }
+  50% { transform: translate3d(0, -5px, 0) scaleY(1.022) scaleX(0.988) rotate(-3deg); }
+}
+
+.animate-cj-idle {
+  transform-origin: 50% 96%;
+  animation: cjIdle 2.1s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* CJ Lightning Forward Dash & Combo Strike (RTL: CJ is Right, lunges Left) */
+@keyframes cjDashAttack {
+  0% { transform: translate3d(0, 0, 0) scale(1) rotate(-2deg); }
+  18% { transform: translate3d(14px, 2px, 0) scale(0.97) rotate(3deg); }
+  38% { transform: translate3d(calc(-1 * min(165px, 28vw)), -8px, 0) scale(1.08) rotate(-12deg); }
+  56% { transform: translate3d(calc(-1 * min(182px, 31vw)), 1px, 0) scale(1.11) rotate(-15deg); }
+  74% { transform: translate3d(calc(-1 * min(140px, 23vw)), -4px, 0) scale(1.05) rotate(-8deg); }
+  100% { transform: translate3d(0, 0, 0) scale(1) rotate(-2deg); }
+}
+
+.animate-cj-attack {
+  transform-origin: 50% 92%;
+  animation: cjDashAttack 0.86s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+/* CJ Hit Knockback (pushed Right with White/Red Flash) */
+@keyframes cjHitKnockback {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); filter: brightness(1); }
+  16% { transform: translate3d(24px, -7px, 0) rotate(12deg); filter: brightness(2.5) drop-shadow(0 0 18px #EF4444); }
+  34% { transform: translate3d(13px, 3px, 0) rotate(6deg); filter: brightness(1.9) drop-shadow(0 0 14px #EF4444); }
+  54% { transform: translate3d(20px, -4px, 0) rotate(9deg); filter: brightness(1.5) drop-shadow(0 0 10px #EF4444); }
+  78% { transform: translate3d(-4px, 0, 0) rotate(-2deg); filter: brightness(1.1); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); filter: brightness(1); }
+}
+
+.animate-cj-hit {
+  transform-origin: 50% 92%;
+  animation: cjHitKnockback 0.74s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, filter;
+}
+
+/* Big Smoke Heavy Breathing & Baseball Bat Sway Idle */
+@keyframes smokeIdle {
+  0%, 100% { transform: translate3d(0, 0, 0) scaleY(1) scaleX(1) rotate(1deg); }
+  45% { transform: translate3d(2px, -4px, 0) scaleY(1.028) scaleX(1.015) rotate(3.6deg); }
+  78% { transform: translate3d(-2px, 1px, 0) scaleY(0.992) scaleX(1.008) rotate(-1deg); }
+}
+
+.animate-smoke-idle {
+  transform-origin: 50% 96%;
+  animation: smokeIdle 2.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Big Smoke Enraged Dominance Stance */
+@keyframes smokeEnraged {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1) rotate(1.5deg); }
+  22% { transform: translate3d(-3px, -6px, 0) scale(1.02) rotate(-2.5deg); }
+  46% { transform: translate3d(4px, -2px, 0) scale(1.03) rotate(4.2deg); }
+  72% { transform: translate3d(-3px, -5px, 0) scale(1.015) rotate(-1.5deg); }
+}
+
+.animate-smoke-enraged {
+  transform-origin: 50% 96%;
+  animation: smokeEnraged 1.1s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Big Smoke Heavy Lunge & Baseball Bat Smash (RTL: Big Smoke is Left, lunges Right) */
+@keyframes smokeBatAttack {
+  0% { transform: translate3d(0, 0, 0) scale(1) rotate(1deg); }
+  24% { transform: translate3d(-18px, -8px, 0) scale(1.04) rotate(-14deg); }
+  48% { transform: translate3d(min(168px, 28vw), 4px, 0) scale(1.13) rotate(15deg); }
+  66% { transform: translate3d(min(148px, 25vw), -2px, 0) scale(1.09) rotate(9deg); }
+  100% { transform: translate3d(0, 0, 0) scale(1) rotate(1deg); }
+}
+
+.animate-smoke-attack {
+  transform-origin: 50% 92%;
+  animation: smokeBatAttack 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+/* Big Smoke Hit Knockback (pushed Left with White/Red Flash) */
+@keyframes smokeHitKnockback {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); filter: brightness(1); }
+  16% { transform: translate3d(-24px, -8px, 0) rotate(-12deg) scale(0.95); filter: brightness(2.7) drop-shadow(0 0 20px #FFFFFF); }
+  34% { transform: translate3d(-12px, 3px, 0) rotate(-5deg); filter: brightness(2.0) drop-shadow(0 0 16px #EF4444); }
+  54% { transform: translate3d(-20px, -4px, 0) rotate(-9deg); filter: brightness(1.6) drop-shadow(0 0 12px #EF4444); }
+  78% { transform: translate3d(4px, 0, 0) rotate(2deg); filter: brightness(1.1); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); filter: brightness(1); }
+}
+
+.animate-smoke-hit {
+  transform-origin: 50% 92%;
+  animation: smokeHitKnockback 0.76s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, filter;
+}
+
+/* CJ Grove Street Green/Gold Rapid Strike Impact Burst */
+@keyframes cjStrikeBurst {
+  0% { opacity: 0; transform: scale(0.4) rotate(-18deg); }
+  22% { opacity: 1; transform: scale(1.18) rotate(4deg); }
+  58% { opacity: 0.9; transform: scale(1.36) rotate(12deg); }
+  100% { opacity: 0; transform: scale(1.55) rotate(20deg); }
+}
+
+.animate-cj-strike {
+  animation: cjStrikeBurst 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* Big Smoke Red/Orange Heavy Bat Shockwave Explosion */
+@keyframes smokeShockwave {
+  0% { opacity: 0; transform: scale(0.35); }
+  24% { opacity: 1; transform: scale(1.1); }
+  65% { opacity: 0.85; transform: scale(1.42); }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+
+.animate-smoke-shockwave {
+  animation: smokeShockwave 0.82s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 /* Knight Continuous Idle Float + Separate Cloak & Sword Layers */
